@@ -64,7 +64,7 @@ final class NomadeHud extends CustomUIHud {
         var rotation = store.getComponent(player.getReference(), HeadRotation.getComponentType());
         String bearing = distance < 1 ? "Você chegou"
             : (rotation == null ? "" : RELATIVE[sector(angle + rotation.getRotation().yaw())] + " ")
-                + CARDINAL[sector(angle)] + " · " + Math.round(distance) + " bl";
+                + CARDINAL[sector(angle)] + " - " + Math.round(distance) + " bl";
         var ordinary = expedition.factors(viewer.position(), false);
         var hunter = expedition.factors(viewer.position(), true);
         var odds = BlockPressure.at(expedition.config.blocks(), expedition.players(), BlockPressure.Cell.at(viewer.position()));
@@ -76,11 +76,11 @@ final class NomadeHud extends CustomUIHud {
             : forecast.inSeconds() == 0 ? "Rumo constante  " + direction
                 : "Próximo rumo  " + direction + " em " + seconds(forecast.inSeconds());
         var rows = List.of("Ponto atual  " + bearing, course,
-            "Tempo  " + duration(expedition.activeSeconds()) + "  ·  Distância do spawn  " + Math.round(viewer.spawnDistance()) + " bl",
+            "Tempo  " + duration(expedition.activeSeconds()) + "  -  Distância do spawn  " + Math.round(viewer.spawnDistance()) + " bl",
             "Criaturas  " + factors(ordinary),
             "Aparições naturais  ×" + number(ordinary.spawn()),
             state.enabled() ? "Caçador  " + factors(hunter) : "Caçador desativado",
-            state.enabled() ? "Caçadores  " + number(expected) + " por rodada · em " + seconds(expedition.nextHunter()) : "",
+            state.enabled() ? "Caçadores  " + number(expected) + " por rodada - em " + seconds(expedition.nextHunter()) : "",
             blockLine("Ar", 0, expedition, odds), blockLine("Água", 1, expedition, odds), blockLine("Lava", 2, expedition, odds));
         ((NomadeHud) hud).write(rows);
     }
@@ -93,7 +93,7 @@ final class NomadeHud extends CustomUIHud {
     private static String blockLine(String name, int index, Expedition expedition, double[] odds) {
         if (expedition.config.blocks().conversions().get(index).probability() == 0) return name + " desativado";
         return name + " em " + seconds(expedition.nextBlock(index))
-            + "  ·  bloco " + percent(odds[BlockPressure.index(index, BlockPressure.Target.COMMON)])
+            + "  -  bloco " + percent(odds[BlockPressure.index(index, BlockPressure.Target.COMMON)])
             + "  baú " + percent(odds[BlockPressure.index(index, BlockPressure.Target.CHEST)])
             + "  bancada " + percent(odds[BlockPressure.index(index, BlockPressure.Target.BENCH)]);
     }

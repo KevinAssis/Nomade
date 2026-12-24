@@ -134,8 +134,8 @@ final class HunterBrain {
                               Ref<EntityStore> target, double distance) {
         var hotbar = buffer.getComponent(actor, InventoryComponent.Hotbar.getComponentType());
         var utility = buffer.getComponent(actor, InventoryComponent.Utility.getComponentType());
-        var melee = firstItem(hotbar);
-        var shield = firstItem(utility);
+        var melee = HunterEquipment.itemAt(hotbar, (short) 0);
+        var shield = HunterEquipment.itemAt(utility, (short) 0);
         boolean daggers = !ItemStack.isEmpty(melee) && melee.getItemId().startsWith("Weapon_Daggers_");
         boolean hasShield = !ItemStack.isEmpty(shield) && shield.getItemId().startsWith("Weapon_Shield_");
         Mode next = Mode.IDLE;
@@ -158,7 +158,7 @@ final class HunterBrain {
                 }
                 if (guardUntil > 0) next = hasShield ? Mode.SHIELD_GUARD : Mode.SWORD_GUARD;
             }
-        } else if (distance <= 19) {
+        } else if (distance <= 19 && !ItemStack.isEmpty(HunterEquipment.itemAt(hotbar, (short) 1))) {
             next = Mode.BOW;
         }
         var nextTarget = next == Mode.IDLE ? null : target;
@@ -178,29 +178,6 @@ final class HunterBrain {
         if (!next.melee()) guardUntil = 0;
         mode = next;
         combatTarget = nextTarget;
-    }
-
-    private static ItemStack firstItem(InventoryComponent inventory) {
-        return inventory == null || inventory.getInventory().getCapacity() == 0
-            ? null : inventory.getInventory().getItemStack((short) 0);
-    }
-
-    static void equip(Ref<EntityStore> actor, Store<EntityStore> store) {
-        var random = ThreadLocalRandom.current();
-        var hotbar = store.getComponent(actor, InventoryComponent.Hotbar.getComponentType());
-        if (hotbar != null) {
-            var tiers = List.of("Crude", "Copper", "Iron");
-            String melee = random.nextDouble() < .35 ? "Weapon_Daggers_" : "Weapon_Sword_";
-            hotbar.getInventory().setItemStackForSlot((short) 0, new ItemStack(melee + tiers.get(random.nextInt(tiers.size()))));
-            hotbar.getInventory().setItemStackForSlot((short) 1, new ItemStack("Weapon_Shortbow_" + tiers.get(random.nextInt(tiers.size()))));
-            hotbar.setActiveSlot((byte) 0, actor, store);
-        }
-        if (random.nextDouble() < .45) {
-            var utility = store.ensureAndGetComponent(actor, InventoryComponent.Utility.getComponentType());
-            utility.ensureCapacity((short) 1, List.of());
-            utility.getInventory().setItemStackForSlot((short) 0, new ItemStack("Weapon_Shield_Copper"));
-            utility.setActiveSlot(InventoryComponent.INACTIVE_SLOT_INDEX, actor, store);
-        }
     }
 
     private static Vector3d patrol(Expedition active, Vector3dc pos) {

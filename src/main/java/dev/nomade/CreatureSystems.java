@@ -8,6 +8,7 @@ import com.hypixel.hytale.component.dependency.SystemDependency;
 import com.hypixel.hytale.component.query.Query;
 import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.EntityTickingSystem;
+import com.hypixel.hytale.function.consumer.TriConsumer;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.*;
@@ -252,7 +253,17 @@ final class CreatureSystems {
             var attacker = source.getRef();
             if (attacker == null || !attacker.isValid() || attacker.getStore() != store) return;
             var state = buffer.getComponent(attacker, plugin.stats);
-            if (state != null) damage.setAmount((float) (damage.getAmount() * state.factors.damage()));
+            if (state == null) return;
+            double multiplier = state.factors.damage();
+            var npc = buffer.getComponent(attacker, NPCComponent.getComponentType());
+            if (npc != null && HUNTER.equals(npc.getRoleName())) {
+                var active = plugin.expedition(store.getExternalData().getWorld());
+                if (active != null && active.enabled() && active.config.hunter().enabled()) {
+                    boolean projectile = source instanceof Damage.ProjectileSource || damage.getCause().isOrInherits(DamageCause.PROJECTILE);
+                    multiplier *= HunterEquipment.damageMultiplier(buffer, attacker, active.config.hunter().equipment(), projectile);
+                }
+            }
+            damage.setAmount((float) (damage.getAmount() * multiplier));
         }
     }
 
@@ -261,7 +272,8 @@ final class CreatureSystems {
         var limits = active.config.creatures();
         int slots = limits.maxExtrasNearby() - count(store, active, origin, limits.radius(), false);
         int amount = rollCount(requested, Math.min(limits.maxExtrasPerSpawn(), slots));
-        spawnAround(store, role, origin, amount, false, active.plugin);
+        spawnAround(store, role, origin, amount, false,
+            (npc, ref, entities) -> entities.ensureComponent(ref, active.plugin.extra));
     }
 
     static void spawnHunters(Expedition active, Store<EntityStore> store, List<Expedition.Participant> players) {
@@ -271,7 +283,11 @@ final class CreatureSystems {
             if (!HunterBrain.valid(player.ref().getReference(), store)) continue;
             int slots = config.maxNearby() - count(store, active, player.position(), active.config.creatures().radius(), true);
             int amount = rollCount(active.hunterExpected(player), slots);
-            spawnAround(store, HUNTER, player.position(), amount, true, active.plugin);
+            if (amount == 0) continue;
+            var equipment = config.equipment();
+            double pressure = HunterEquipment.pressure(equipment, active.config.progression(), player, active.activeSeconds());
+            spawnAround(store, HUNTER, player.position(), amount, true,
+                (npc, ref, entities) -> HunterEquipment.equip(ref, entities, equipment, pressure));
         }
     }
 
@@ -296,7 +312,8 @@ final class CreatureSystems {
         return total[0];
     }
 
-    private static void spawnAround(Store<EntityStore> store, String role, Vector3dc origin, int amount, boolean hunter, NomadePlugin plugin) {
+    private static void spawnAround(Store<EntityStore> store, String role, Vector3dc origin, int amount, boolean hunter,
+                                    TriConsumer<NPCComponent, Ref<EntityStore>, Store<EntityStore>> onSpawn) {
         var world = store.getExternalData().getWorld();
         var random = ThreadLocalRandom.current();
         for (int i = 0; i < amount; i++) {
@@ -312,10 +329,7 @@ final class CreatureSystems {
                     : new Vector3d(x + .5, origin.y(), z + .5);
                 if (position == null) continue;
                 var result = NPCPlugin.get().spawnNPCWithSpaceValidation(store, role, null, position, new Rotation3f(),
-                    (npc, ref, entities) -> {
-                        if (hunter) HunterBrain.equip(ref, entities);
-                        else entities.ensureComponent(ref, plugin.extra);
-                    });
+                    onSpawn);
                 if (result == SpawnTestResult.TEST_OK) break;
             }
         }

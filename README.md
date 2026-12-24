@@ -105,6 +105,34 @@ A curva afim dá um aumento previsível. A saturante é adequada para cadência 
 - A cadência acelera temporizadores do papel do NPC e a pausa de ataque. As velocidades de caminhada e corrida são escolhidas pela intensidade do deslocamento solicitado pela IA terrestre. O efeito depende de quais temporizadores e movimentos o papel usa.
 - O caçador do Nômade deriva do [PvPArena](https://github.com/KevinAssis/PvPArena). Pode alternar entre arco e corpo a corpo, usar guardas e procurar a última posição vista do alvo. Sua configuração controla o intervalo de aparições, o número médio inicial por jogador exposto e o limite local. O JAR já inclui o papel do caçador. Após 30 segundos sem jogadores próximos em aventura, caçadores e NPCs extras começam a desaparecer.
 
+### Equipamento do caçador
+
+No `/nomade`, use as categorias **Equipamento - chances** e **Equipamento - [materiais]**. As mesmas opções ficam em `hunter.equipment` no JSON. O kit é sorteado na aparição. Caçadores já presentes conservam os itens que receberam.
+
+- As adagas podem substituir a espada. As chances de arco, escudo, elmo, peitoral, luvas e grevas são independentes. Cada uma usa `base × curva(pressão)`, com limite de 100%. Base zero desativa a opção. As peças de armadura sorteadas usam um único nível de material por caçador.
+- Há oito níveis, de rústico, cobre, bronze e ferro a tório, cobalto, adamantita e mithril. Cada nível tem pressão mínima, curva e pesos separados para espada, adagas, arco, escudo e armadura. Peso zero exclui essa combinação. Rústico só tem armas. Bronze tem armas e armadura. A espada tem pelo menos um nível disponível desde o início.
+- A pressão soma distância excedente ao marcador, tempo ativo após a carência e distância excedente ao spawn. Usa as mesmas unidades da configuração de dificuldade, com pesos próprios em `beaconWeight`, `timeWeight` e `spawnDistanceWeight`. Uma fonte de progressão desativada contribui com zero. Cada nível entra no sorteio quando atinge `minimumPressure`. Depois disso, seu peso efetivo é o peso base multiplicado pela curva do nível, aplicada à pressão que exceder esse mínimo.
+- O material da arma aplica `damageMultiplier` sobre o dano do caçador, junto com as curvas normais de dano. O ataque corpo a corpo usa o material da espada ou das adagas. O projétil usa o material do arco. A armadura usa a proteção do item nativo do Hytale.
+
+Por exemplo, para liberar adamantita a partir da pressão 3 e torná-la mais comum para espadas e armaduras, inclua as chaves a seguir. Os demais pesos e as chances de equipar peças são herdados do [JSON padrão](src/main/resources/nomade-defaults.json).
+
+```json
+{
+  "hunter": {
+    "equipment": {
+      "tiers": {
+        "ADAMANTITE": {
+          "minimumPressure": 3,
+          "swordWeight": 0.6,
+          "armorWeight": 0.8,
+          "curve": { "type": "AFFINE", "rate": 0.5, "cap": 5 }
+        }
+      }
+    }
+  }
+}
+```
+
 ## Blocos e HUD
 
 Ar, água e lava têm intervalos, probabilidades e curvas separados em `blocks`. Essas probabilidades dependem apenas da distância ao marcador. A probabilidade de cada conversão soma as contribuições de todos os jogadores cujo raio alcança o bloco, até 100%. Baús e bancadas têm vieses separados, que podem crescer com a distância. Quando mais de uma conversão é sorteada no mesmo tick, o jogo escolhe uniformemente entre as conversões sorteadas. A transformação afeta blocos sólidos já carregados e usa a célula principal de blocos com várias células.
@@ -121,6 +149,6 @@ export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
 ./scripts/test-local.sh
 ```
 
-O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu e aplicação ao vivo. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
+O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu e aplicação ao vivo. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
 
 Código sob a [licença MIT](LICENSE).

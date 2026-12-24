@@ -6,6 +6,7 @@ import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.packets.worldmap.MapMarker;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
@@ -83,6 +84,7 @@ final class LocalSmoke {
         new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
         check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
         checkMenu(plugin, dummyPlayer);
+        var equipment = checkEquipment(config);
 
         var point = new Vector3d(8.5, 240.5, 8.5);
         var first = new Expedition.Participant(null, null, point, 2, 0);
@@ -142,7 +144,7 @@ final class LocalSmoke {
             com.hypixel.hytale.server.core.universe.world.storage.EntityStore>>();
         var result = NPCPlugin.get().spawnNPCWithSpaceValidation(store, "Nomade_Hunter", null,
             new Vector3d(21.5, 240, 21.5), new Rotation3f(), (npc, ref, entities) -> {
-                HunterBrain.equip(ref, entities);
+                HunterEquipment.equip(ref, entities, equipment, 5);
                 spawned.set(ref);
             });
         var other = NPCPlugin.get().spawnNPC(store, "Sheep", null, new Vector3d(23.5, 240, 23.5), new Rotation3f());
@@ -155,6 +157,16 @@ final class LocalSmoke {
         var victim = store.addEntity(holder, AddReason.LOAD);
         check(victim != null && store.getComponent(victim, plugin.stats) != null,
             "NPC recarregado sem duplicar seu componente");
+        var hotbar = store.getComponent(ref, InventoryComponent.Hotbar.getComponentType());
+        var utility = store.getComponent(ref, InventoryComponent.Utility.getComponentType());
+        var armor = store.getComponent(ref, InventoryComponent.Armor.getComponentType());
+        check(HunterEquipment.itemAt(hotbar, (short) 0).getItemId().equals("Weapon_Daggers_Mithril"), "adagas equipadas");
+        check(HunterEquipment.itemAt(hotbar, (short) 1).getItemId().equals("Weapon_Shortbow_Adamantite"), "arco equipado");
+        check(HunterEquipment.itemAt(utility, (short) 0).getItemId().equals("Weapon_Shield_Mithril"), "escudo equipado");
+        for (var slot : com.hypixel.hytale.protocol.ItemArmorSlot.VALUES) {
+            check(HunterEquipment.itemAt(armor, (short) slot.ordinal()).getItemId().equals("Armor_Mithril_" + slot.name()),
+                "armadura equipada na posição correta " + slot);
+        }
         var stats = store.getComponent(ref, EntityStatMap.getComponentType());
         int health = DefaultEntityStatTypes.getHealth();
         double baseHealth = stats.get(health).getMax();
@@ -173,14 +185,72 @@ final class LocalSmoke {
                 var damage = new Damage(new Damage.EntitySource(ref), DamageCause.PHYSICAL, 10);
                 DamageSystems.executeDamage(victim, store, damage);
                 check(!damage.isCancelled(), "ataque a NPC de outro papel");
-                near(damage.getAmount(), 20, "evento de dano multiplicado");
+                double melee = config.hunter().equipment().tiers().get(HunterEquipment.Tier.MITHRIL).damageMultiplier();
+                near(damage.getAmount(), 20 * melee, "dano corporal multiplica pressão e nível da arma");
+                var arrow = new Damage(new Damage.EntitySource(ref), DamageCause.PROJECTILE, 7);
+                DamageSystems.executeDamage(victim, store, arrow);
+                double bow = config.hunter().equipment().tiers().get(HunterEquipment.Tier.ADAMANTITE).damageMultiplier();
+                near(arrow.getAmount(), Math.round(14 * bow), "dano à distância usa nível do arco");
                 checkLiveConfig(plugin, active, store);
                 Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, "
-                    + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, caçador, HP e dano.\n");
+                    + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, "
+                    + "sorteio e equipamento do caçador, HP e dano.\n");
             } catch (Throwable problem) {
                 fail(problem);
             }
         }));
+    }
+
+    private static HunterEquipment.Rules checkEquipment(NomadeConfig config) throws Exception {
+        var original = config.hunter().equipment();
+        var legacyFolder = Files.createTempDirectory("nomade-config-legacy-");
+        Files.writeString(legacyFolder.resolve("nomade.json"), "{\"hunter\":{\"intervalSeconds\":57}}");
+        var upgraded = NomadeConfig.load(legacyFolder);
+        check(upgraded.hunter().intervalSeconds() == 57 && upgraded.hunter().equipment().equals(original),
+            "configuração antiga recebe os padrões de equipamento sem perder valores existentes");
+        var player = new Expedition.Participant(null, null, new Vector3d(), 1, 1000);
+        near(HunterEquipment.pressure(original, config.progression(), player, 0),
+            1 + config.progression().distance(1000), "equipamento considera distância do marcador e do spawn");
+        near(HunterEquipment.pressure(original, config.progression(), player, config.progression().timeGraceSeconds() + 1800),
+            2 + config.progression().distance(1000), "tempo ativo soma à pressão de equipamento");
+
+        var document = config.toJson();
+        var settings = document.getAsJsonObject("hunter").getAsJsonObject("equipment");
+        for (String chance : List.of("daggers", "bow", "shield", "helmet", "chestplate", "gloves", "leggings")) {
+            settings.getAsJsonObject(chance).addProperty("base", 1);
+        }
+        var tiers = settings.getAsJsonObject("tiers");
+        for (var entry : tiers.entrySet()) {
+            var tier = entry.getValue().getAsJsonObject();
+            boolean crude = entry.getKey().equals("CRUDE");
+            boolean mithril = entry.getKey().equals("MITHRIL");
+            boolean adamantite = entry.getKey().equals("ADAMANTITE");
+            tier.addProperty("swordWeight", crude ? 1 : 0);
+            tier.addProperty("daggerWeight", mithril ? 1 : 0);
+            tier.addProperty("bowWeight", adamantite ? 1 : 0);
+            tier.addProperty("shieldWeight", mithril ? 1 : 0);
+            tier.addProperty("armorWeight", mithril ? 1 : 0);
+            tier.addProperty("minimumPressure", mithril || adamantite ? 5 : 0);
+        }
+        var tuned = NomadeConfig.fromJson(document).hunter().equipment();
+        var random = new java.util.Random(42);
+        var low = HunterEquipment.roll(tuned, 4.99, random);
+        check(low.melee().equals("Weapon_Sword_Crude") && low.bow() == null && low.shield() == null && low.armor().isEmpty(),
+            "níveis só entram no sorteio após o limite e espada serve de reserva para adagas");
+        var high = HunterEquipment.roll(tuned, 5, random);
+        check(high.melee().equals("Weapon_Daggers_Mithril") && high.bow().equals("Weapon_Shortbow_Adamantite")
+            && high.shield().equals("Weapon_Shield_Mithril") && high.armor().size() == 4, "kit de níveis altos");
+
+        int advanced = 0;
+        var fixedRandom = new java.util.Random(49);
+        for (int i = 0; i < 120; i++) {
+            var initial = HunterEquipment.roll(original, 0, fixedRandom);
+            check(!initial.melee().endsWith("Mithril"), "Mithril fica fora do sorteio inicial");
+            var late = HunterEquipment.roll(original, 10, fixedRandom);
+            if (late.melee().endsWith("Mithril")) advanced++;
+        }
+        check(advanced > 0 && advanced < 120, "curvas favorecem níveis altos sem eliminar os demais");
+        return tuned;
     }
 
     private static void checkMenu(NomadePlugin plugin, PlayerRef player) throws Exception {
@@ -228,6 +298,14 @@ final class LocalSmoke {
         flatten(plugin.config.toJson(), "", expected);
         check(seen.equals(expected), "todos os campos da configuração estão editáveis");
         check(NomadeConfig.fromJson(document).equals(plugin.config), "round-trip dos campos do menu");
+        var heading = form.stream().flatMap(section -> section.fields().stream())
+            .filter(field -> field.path().equals("beacon.initialHeading")).findFirst().orElseThrow();
+        heading.write(document, "−35,5");
+        check(heading.read(document).equals("-35.5"), "rumos negativos usam hífen ASCII");
+        var origin = form.stream().flatMap(section -> section.fields().stream())
+            .filter(field -> field.path().equals("beacon.origin")).findFirst().orElseThrow();
+        origin.write(document, "−12, 120, –32");
+        check(origin.read(document).equals("-12.0, 120.0, -32.0"), "coordenadas negativas usam hífen ASCII");
         var radius = form.stream().flatMap(section -> section.fields().stream())
             .filter(field -> field.path().equals("creatures.radius")).findFirst().orElseThrow();
         try {

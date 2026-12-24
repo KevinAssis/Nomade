@@ -40,7 +40,53 @@
     "spawn": {"type": "EXPONENTIAL", "rate": 0.24, "cap": 6},
     "intervalSeconds": 45,
     "baseAppearances": 0.55,
-    "maxNearby": 5
+    "maxNearby": 5,
+    "equipment": {
+      "beaconWeight": 1,
+      "timeWeight": 1,
+      "spawnDistanceWeight": 1,
+      "daggers": {"base": 0.35, "curve": {"type": "CONSTANT", "rate": 0, "cap": 1}},
+      "bow": {"base": 1, "curve": {"type": "CONSTANT", "rate": 0, "cap": 1}},
+      "shield": {"base": 0.45, "curve": {"type": "SATURATING", "rate": 0.28, "cap": 1.9}},
+      "helmet": {"base": 0.05, "curve": {"type": "SATURATING", "rate": 0.27, "cap": 10}},
+      "chestplate": {"base": 0.08, "curve": {"type": "SATURATING", "rate": 0.3, "cap": 10}},
+      "gloves": {"base": 0.05, "curve": {"type": "SATURATING", "rate": 0.25, "cap": 9}},
+      "leggings": {"base": 0.06, "curve": {"type": "SATURATING", "rate": 0.26, "cap": 10}},
+      "tiers": {
+        "CRUDE": {
+          "minimumPressure": 0, "swordWeight": 1, "daggerWeight": 1, "bowWeight": 1,
+          "shieldWeight": 0, "armorWeight": 0, "damageMultiplier": 1, "curve": {"type": "CONSTANT", "rate": 0, "cap": 1}
+        },
+        "COPPER": {
+          "minimumPressure": 0, "swordWeight": 1, "daggerWeight": 1, "bowWeight": 1,
+          "shieldWeight": 1, "armorWeight": 1, "damageMultiplier": 1.08, "curve": {"type": "CONSTANT", "rate": 0, "cap": 1}
+        },
+        "BRONZE": {
+          "minimumPressure": 0.8, "swordWeight": 0.6, "daggerWeight": 0.6, "bowWeight": 0.6,
+          "shieldWeight": 0, "armorWeight": 0.8, "damageMultiplier": 1.14, "curve": {"type": "AFFINE", "rate": 0.18, "cap": 2.5}
+        },
+        "IRON": {
+          "minimumPressure": 0, "swordWeight": 1, "daggerWeight": 1, "bowWeight": 1,
+          "shieldWeight": 0.35, "armorWeight": 0.75, "damageMultiplier": 1.22, "curve": {"type": "AFFINE", "rate": 0.15, "cap": 2.5}
+        },
+        "THORIUM": {
+          "minimumPressure": 1.6, "swordWeight": 0.35, "daggerWeight": 0.35, "bowWeight": 0.35,
+          "shieldWeight": 0.35, "armorWeight": 0.45, "damageMultiplier": 1.33, "curve": {"type": "AFFINE", "rate": 0.5, "cap": 4}
+        },
+        "COBALT": {
+          "minimumPressure": 2.6, "swordWeight": 0.3, "daggerWeight": 0.3, "bowWeight": 0.3,
+          "shieldWeight": 0.35, "armorWeight": 0.4, "damageMultiplier": 1.44, "curve": {"type": "QUADRATIC", "rate": 0.38, "cap": 7}
+        },
+        "ADAMANTITE": {
+          "minimumPressure": 3.8, "swordWeight": 0.25, "daggerWeight": 0.25, "bowWeight": 0.25,
+          "shieldWeight": 0.3, "armorWeight": 0.35, "damageMultiplier": 1.58, "curve": {"type": "EXPONENTIAL", "rate": 0.42, "cap": 12}
+        },
+        "MITHRIL": {
+          "minimumPressure": 5.5, "swordWeight": 0.16, "daggerWeight": 0.16, "bowWeight": 0.16,
+          "shieldWeight": 0.21, "armorWeight": 0.25, "damageMultiplier": 1.75, "curve": {"type": "EXPONENTIAL", "rate": 0.55, "cap": 20}
+        }
+      }
+    }
   },
   "progression": {
     "timeGraceSeconds": 1200,

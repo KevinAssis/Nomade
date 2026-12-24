@@ -73,7 +73,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
     record Creatures(int radius, Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn,
                      int maxExtrasPerSpawn, int maxExtrasNearby) implements Curves {}
     record Hunter(boolean enabled, Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn,
-                  double intervalSeconds, double baseAppearances, int maxNearby) implements Curves {}
+                  double intervalSeconds, double baseAppearances, int maxNearby, HunterEquipment.Rules equipment) implements Curves {}
 
     record Profile(Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn) implements Curves {}
     record Source(boolean enabled, Profile creatures, Profile hunter) {}
@@ -183,6 +183,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         range("blocks.radius", blocks.radius, 1, 16);
         creatures.validateCurves();
         hunter.validateCurves();
+        hunter.equipment.validate();
         blocks.chestBias.validate();
         blocks.workbenchBias.validate();
         for (var target : blocks.conversions()) {

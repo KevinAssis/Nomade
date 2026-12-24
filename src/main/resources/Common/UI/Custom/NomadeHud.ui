@@ -1,0 +1,56 @@
+Group #NomadePanel {
+    Anchor: (Top: 130, Right: 20, Width: 366, Height: 219);
+    LayoutMode: Top;
+    Background: #161e1d(0.90);
+    Padding: (Full: 9);
+    Label #NomadeRow0 {
+        Anchor: (Height: 22);
+        Text: "";
+        Style: (FontSize: 14, TextColor: #FFDB99, VerticalAlignment: Center);
+    }
+    Label #NomadeRow1 {
+        Anchor: (Height: 22);
+        Text: "";
+        Style: (FontSize: 14, TextColor: #FFDB99, VerticalAlignment: Center);
+    }
+    Label #NomadeRow2 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow3 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow4 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow5 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow6 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow7 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow8 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+    Label #NomadeRow9 {
+        Anchor: (Height: 19);
+        Text: "";
+        Style: (FontSize: 12, TextColor: #E8EFE6, VerticalAlignment: Center);
+    }
+}

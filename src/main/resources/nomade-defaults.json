@@ -1,0 +1,99 @@
+{
+  "worlds": ["default"],
+  "beacon": {
+    "route": "STRAIGHT",
+    "speed": 0.85,
+    "legSeconds": 150,
+    "initialHeading": 0,
+    "turnDegrees": 65,
+    "safeRadius": 70,
+    "distanceUnit": 100,
+    "origin": null,
+    "orbit": {
+      "periodSeconds": 1400,
+      "periapsis": 12,
+      "apoapsis": 190,
+      "growthPerOrbit": 110,
+      "maxApoapsis": 1600,
+      "periapsisGrowthFraction": 0.4,
+      "previewSeconds": 20
+    }
+  },
+  "creatures": {
+    "radius": 48,
+    "health": {"type": "AFFINE", "rate": 0.35, "cap": 5},
+    "damage": {"type": "AFFINE", "rate": 0.3, "cap": 4},
+    "cadence": {"type": "SATURATING", "rate": 0.29, "cap": 2},
+    "walk": {"type": "AFFINE", "rate": 0.12, "cap": 2},
+    "run": {"type": "AFFINE", "rate": 0.15, "cap": 2.5},
+    "spawn": {"type": "AFFINE", "rate": 0.3, "cap": 4},
+    "maxExtrasPerSpawn": 5,
+    "maxExtrasNearby": 24
+  },
+  "hunter": {
+    "enabled": true,
+    "health": {"type": "AFFINE", "rate": 0.45, "cap": 6},
+    "damage": {"type": "AFFINE", "rate": 0.25, "cap": 4},
+    "cadence": {"type": "SATURATING", "rate": 0.35, "cap": 2.5},
+    "walk": {"type": "CONSTANT", "rate": 0, "cap": 1},
+    "run": {"type": "AFFINE", "rate": 0.22, "cap": 3},
+    "spawn": {"type": "EXPONENTIAL", "rate": 0.24, "cap": 6},
+    "intervalSeconds": 45,
+    "baseAppearances": 0.55,
+    "maxNearby": 5
+  },
+  "progression": {
+    "timeGraceSeconds": 1200,
+    "timeUnitSeconds": 1800,
+    "spawnSafeRadius": 256,
+    "spawnDistanceUnit": 500,
+    "spawnOrigin": null,
+    "time": {
+      "enabled": true,
+      "creatures": {
+        "health": {"type": "LOGARITHMIC", "rate": 0.1, "cap": 1.8},
+        "damage": {"type": "LOGARITHMIC", "rate": 0.08, "cap": 1.65},
+        "cadence": {"type": "LOGARITHMIC", "rate": 0.07, "cap": 1.35},
+        "walk": {"type": "LOGARITHMIC", "rate": 0.03, "cap": 1.2},
+        "run": {"type": "LOGARITHMIC", "rate": 0.04, "cap": 1.25},
+        "spawn": {"type": "LOGARITHMIC", "rate": 0.05, "cap": 1.4}
+      },
+      "hunter": {
+        "health": {"type": "LOGARITHMIC", "rate": 0.12, "cap": 2.0},
+        "damage": {"type": "LOGARITHMIC", "rate": 0.1, "cap": 1.75},
+        "cadence": {"type": "LOGARITHMIC", "rate": 0.08, "cap": 1.4},
+        "walk": {"type": "CONSTANT", "rate": 0, "cap": 1},
+        "run": {"type": "LOGARITHMIC", "rate": 0.05, "cap": 1.35},
+        "spawn": {"type": "LOGARITHMIC", "rate": 0.06, "cap": 1.6}
+      }
+    },
+    "fromSpawn": {
+      "enabled": true,
+      "creatures": {
+        "health": {"type": "LOGARITHMIC", "rate": 0.16, "cap": 2.2},
+        "damage": {"type": "LOGARITHMIC", "rate": 0.12, "cap": 1.9},
+        "cadence": {"type": "LOGARITHMIC", "rate": 0.08, "cap": 1.4},
+        "walk": {"type": "LOGARITHMIC", "rate": 0.04, "cap": 1.25},
+        "run": {"type": "LOGARITHMIC", "rate": 0.06, "cap": 1.35},
+        "spawn": {"type": "LOGARITHMIC", "rate": 0.07, "cap": 1.6}
+      },
+      "hunter": {
+        "health": {"type": "LOGARITHMIC", "rate": 0.18, "cap": 2.5},
+        "damage": {"type": "LOGARITHMIC", "rate": 0.14, "cap": 2.05},
+        "cadence": {"type": "LOGARITHMIC", "rate": 0.09, "cap": 1.45},
+        "walk": {"type": "CONSTANT", "rate": 0, "cap": 1},
+        "run": {"type": "LOGARITHMIC", "rate": 0.07, "cap": 1.45},
+        "spawn": {"type": "LOGARITHMIC", "rate": 0.1, "cap": 2.0}
+      }
+    }
+  },
+  "blocks": {
+    "radius": 5,
+    "chestBias": {"type": "EXPONENTIAL", "rate": 0.6, "cap": 18},
+    "workbenchBias": {"type": "AFFINE", "rate": 1.1, "cap": 14},
+    "air": {"intervalSeconds": 18, "probability": 0.005, "distance": {"type": "AFFINE", "rate": 0.18, "cap": 4}},
+    "water": {"intervalSeconds": 38, "probability": 0.001, "distance": {"type": "AFFINE", "rate": 0.22, "cap": 5}},
+    "lava": {"intervalSeconds": 65, "probability": 0.0002, "distance": {"type": "EXPONENTIAL", "rate": 0.31, "cap": 7}}
+  },
+  "hud": {"enabled": true, "corner": "TOP_RIGHT", "offsetX": 20, "offsetY": 130, "width": 366}
+}

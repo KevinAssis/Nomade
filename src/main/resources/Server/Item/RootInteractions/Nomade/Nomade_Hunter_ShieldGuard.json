@@ -1,0 +1,34 @@
+{
+  "Interactions": [
+    {
+      "Type": "Simple",
+      "RunTime": 0.12,
+      "Effects": {
+        "ItemPlayerAnimationsId": "Skeleton_Shield",
+        "ItemAnimationId": "Guard",
+        "ClearAnimationOnFinish": true
+      },
+      "Next": {
+        "Type": "Wielding",
+        "RunTime": 0.43,
+        "Effects": {
+          "ItemAnimationId": "Guard",
+          "ClearAnimationOnFinish": true
+        },
+        "AngledWielding": {
+          "Angle": 0,
+          "AngleDistance": 110,
+          "DamageModifiers": {
+            "Physical": 0.2,
+            "Projectile": 0.2
+          }
+        }
+      }
+    }
+  ],
+  "Tags": {
+    "Attack": [
+      "Block"
+    ]
+  }
+}

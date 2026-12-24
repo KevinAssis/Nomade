@@ -1,0 +1,281 @@
+package dev.nomade;
+
+import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.protocol.packets.worldmap.MapMarker;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
+import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
+import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
+import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
+import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags;
+import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
+import com.hypixel.hytale.server.core.universe.world.worldmap.markers.MarkersCollector;
+import com.hypixel.hytale.server.npc.NPCPlugin;
+import com.hypixel.hytale.server.spawning.SpawnTestResult;
+import org.joml.Vector3d;
+
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+
+final class LocalSmoke {
+    private LocalSmoke() {}
+
+    static void run(NomadePlugin plugin) {
+        var world = Universe.get().getDefaultWorld();
+        var chunks = world.getChunkStore();
+        CompletableFuture.allOf(chunks.getChunkSectionReferenceAtBlockAsync(8, 240, 8, GetChunkFlags.SET_TICKING),
+            chunks.getChunkSectionReferenceAtBlockAsync(8, 239, 8, GetChunkFlags.SET_TICKING))
+            .orTimeout(40, TimeUnit.SECONDS)
+            .whenComplete((nothing, failure) -> world.execute(() -> {
+                try {
+                    if (failure != null) throw new IllegalStateException("carregamento da região de teste", failure);
+                    checkWorld(plugin, world);
+                } catch (Throwable problem) {
+                    fail(problem);
+                }
+            }));
+    }
+
+    private static void checkWorld(NomadePlugin plugin, World world) throws Exception {
+        var active = plugin.expedition(world);
+        check(active != null, "mundo habilitado");
+        var config = active.config;
+        checkRoutes(config.beacon());
+        var fallback = new Vector3d(10, 240, 20);
+        active.advanceRoute(3, fallback);
+        verifyMarker(active);
+        active.save();
+        var resumed = new Expedition(world, plugin);
+        near(resumed.activeSeconds(), 3, "tempo salvo");
+        near(resumed.beacon().distance(active.beacon().x(), active.beacon().z()), 0, "marcador salvo");
+        resumed.advanceRoute(2, fallback);
+        near(resumed.activeSeconds(), 5, "tempo continua após recarregar");
+        near(resumed.beacon().distance(active.beacon().x(), active.beacon().z()), config.beacon().speed() * 2,
+            "rota continua após recarregar");
+        var file = world.getSavePath().resolve("Nomade-beacon.json");
+        Files.writeString(file, "{\"x\":10,\"y\":240,\"z\":20,\"leg\":1,\"phase\":23}");
+        var legacy = new Expedition(world, plugin);
+        near(legacy.beacon().distance(10, 20), 0, "posição legada");
+        near(legacy.activeSeconds(), 0, "tempo inicial de mundo legado");
+        active.save();
+        checkProgression(active);
+        set(active, "players", List.of());
+
+        var hudCommands = new UICommandBuilder();
+        var dummyPlayer = new PlayerRef(null, java.util.UUID.randomUUID(), "NomadeTest", "pt-BR", null, null);
+        new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
+        check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
+
+        var point = new Vector3d(8.5, 240.5, 8.5);
+        var first = new Expedition.Participant(null, null, point, 2, 0);
+        var second = new Expedition.Participant(null, null, new Vector3d(point).add(2, 0, 0), 2, 0);
+        var cell = BlockPressure.Cell.at(point);
+        var single = BlockPressure.at(config.blocks(), List.of(first), cell);
+        var overlap = BlockPressure.at(config.blocks(), List.of(first, second), cell);
+        for (int i = 0; i < single.length; i++) near(overlap[i], single[i] * 2, "soma na interseção " + i);
+        check(overlap[1] > overlap[0] && overlap[2] > overlap[0], "viés de baú e bancada");
+        for (var type : NomadeConfig.Shape.values()) {
+            var curve = new NomadeConfig.Curve(type, .5, 4);
+            near(curve.at(0), 1, "base da curva " + type);
+            check(curve.at(10) >= curve.at(2) && curve.at(1e100) <= 4, "crescimento limitado " + type);
+        }
+        var chunks = world.getChunkStore();
+        var chunkStore = chunks.getStore();
+        var section = chunks.getChunkSectionReferenceAtBlock(8, 240, 8);
+        var floor = chunks.getChunkSectionReferenceAtBlock(8, 239, 8);
+        check(section != null && floor != null, "seções de teste");
+        var rock = BlockType.getAssetMap().getAsset("Rock_Stone");
+        int rockIndex = BlockType.getAssetMap().getIndex(rock.getId());
+        var kinds = BlockPressure.Kind.values();
+        var targets = new String[] {"Rock_Stone", "Furniture_Crude_Chest_Small", "Bench_WorkBench"};
+        for (int i = 0; i < kinds.length; i++) {
+            int x = 8 + i * 4;
+            var type = BlockType.getAssetMap().getAsset(targets[i]);
+            check(type != null, "asset " + targets[i]);
+            check(BlockOperations.setBlock(chunks, section, x, 240, 8, BlockType.getAssetMap().getIndex(type.getId()), type,
+                0, 0, 0), "colocação " + targets[i]);
+            check(BlockPressure.convert(world, new BlockPressure.Cell(x, 240, 8), kinds[i]), "conversão " + kinds[i]);
+            var blocks = chunkStore.getComponent(section, BlockSection.getComponentType());
+            check(blocks.get(x, 240, 8) == 0, "bloco removido " + kinds[i]);
+            var fluid = chunkStore.getComponent(section, FluidSection.getComponentType());
+            String expected = i == 1 ? "Water_Source" : "Lava_Source";
+            check(i == 0 ? fluid == null || fluid.getFluidId(x, 240, 8) == 0
+                : fluid.getFluid(x, 240, 8) == Fluid.getAssetMap().getAsset(expected), "fluido " + kinds[i]);
+        }
+
+        var atOverlap = new BlockPressure.Cell(28, 240, 8);
+        var center = new Vector3d(28.5, 240.5, 8.5);
+        var steady = new NomadeConfig.Curve(NomadeConfig.Shape.CONSTANT, 0, 1);
+        var half = new NomadeConfig.Conversion(10, .5, steady);
+        var disabled = new NomadeConfig.Conversion(10, 0, steady);
+        var blockRules = new NomadeConfig.Blocks(1, steady, steady, half, disabled, disabled);
+        check(BlockOperations.setBlock(chunks, section, 28, 240, 8, rockIndex, rock, 0, 0, 0), "bloco na interseção");
+        BlockPressure.apply(world, blockRules, List.of(new Expedition.Participant(null, null, center, 1, 0),
+            new Expedition.Participant(null, null, new Vector3d(center).add(.5, 0, 0), 1, 0)), new boolean[] {true, false, false});
+        check(chunkStore.getComponent(section, BlockSection.getComponentType()).get(atOverlap.x(), atOverlap.y(), atOverlap.z()) == 0,
+            "conversão garantida por duas contribuições de 50%");
+
+        for (int x = 18; x < 25; x++) {
+            for (int z = 18; z < 25; z++) BlockOperations.setBlock(chunks, floor, x, 239, z, rockIndex, rock, 0, 0, 0);
+        }
+        check(BlockPressure.findGround(world, 21, 240, 21, 0) != null, "terreno para surgimento");
+        var store = world.getEntityStore().getStore();
+        var spawned = new java.util.concurrent.atomic.AtomicReference<com.hypixel.hytale.component.Ref<
+            com.hypixel.hytale.server.core.universe.world.storage.EntityStore>>();
+        var result = NPCPlugin.get().spawnNPCWithSpaceValidation(store, "Nomade_Hunter", null,
+            new Vector3d(21.5, 240, 21.5), new Rotation3f(), (npc, ref, entities) -> {
+                HunterBrain.equip(ref, entities);
+                spawned.set(ref);
+            });
+        var other = NPCPlugin.get().spawnNPC(store, "Sheep", null, new Vector3d(23.5, 240, 23.5), new Rotation3f());
+        var ref = spawned.get();
+        check(result == SpawnTestResult.TEST_OK && ref != null && other != null, "surgimento validado do caçador " + result);
+        var victim = other.left();
+        var stats = store.getComponent(ref, EntityStatMap.getComponentType());
+        int health = DefaultEntityStatTypes.getHealth();
+        double baseHealth = stats.get(health).getMax();
+        check(baseHealth > 0, "HP nativo");
+        CreatureSystems.updateHealth(store, ref, 2);
+        near(stats.get(health).getMax(), baseHealth * 2, "HP de NPC vivo");
+        CreatureSystems.updateHealth(store, ref, 1);
+        near(stats.get(health).getMax(), baseHealth, "restauração de HP");
+
+        // Use the real world clock and ECS ordering after the fixtures are placed.
+        CompletableFuture.delayedExecutor(1, TimeUnit.SECONDS).execute(() -> world.execute(() -> {
+            try {
+                var state = store.getComponent(ref, plugin.stats);
+                check(state != null && state.brain != null, "sistemas do NPC e cérebro executados");
+                state.factors = new Expedition.Factors(1, 2, 1, 1, 1, 1);
+                var damage = new Damage(new Damage.EntitySource(ref), DamageCause.PHYSICAL, 10);
+                DamageSystems.executeDamage(victim, store, damage);
+                check(!damage.isCancelled(), "ataque a NPC de outro papel");
+                near(damage.getAmount(), 20, "evento de dano multiplicado");
+                Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, HUD (comandos), curvas, "
+                    + "interseção, ar/água/lava, chão de spawn, caçador, HP e dano.\n");
+            } catch (Throwable problem) {
+                fail(problem);
+            }
+        }));
+    }
+
+    private static void checkRoutes(NomadeConfig.Beacon settings) {
+        var spawn = new NomadeConfig.Origin(10, 240, 20);
+        for (var kind : NomadeConfig.Route.values()) {
+            var configured = new NomadeConfig.Beacon(kind, settings.speed(), settings.legSeconds(), 0, settings.turnDegrees(),
+                settings.safeRadius(), settings.distanceUnit(), null, settings.orbit());
+            var route = new BeaconRoute(configured, spawn, 1234);
+            var initial = route.initial(0);
+            var next = route.advance(initial, 3, 3);
+            switch (kind) {
+                case STRAIGHT -> {
+                    near(next.distance(spawn.x(), spawn.z()), settings.speed() * 3, "linha reta");
+                    near(next.x(), spawn.x(), "norte");
+                    near(route.forecast(next, 3).inSeconds(), 0, "rumo constante");
+                }
+                case ZIGZAG, RANDOM_LEGS -> {
+                    near(next.distance(spawn.x(), spawn.z()), settings.speed() * 3, "velocidade de " + kind);
+                    double length = settings.legSeconds();
+                    var turned = route.advance(initial, length + 1, length + 1);
+                    check(turned.leg() == 1, "mudança de trecho " + kind);
+                    near(turned.phase(), 1, "fase após a virada");
+                    near(route.forecast(turned, length + 1).inSeconds(), length - 1, "previsão da virada");
+                }
+                case STATIONARY -> check(initial.equals(next) && route.forecast(next, 3).stationary(), "rota parada");
+                case COMET -> {
+                    double period = settings.orbit().periodSeconds();
+                    var firstNear = route.initial(0);
+                    var nextNear = route.advance(initial, period, period);
+                    var laterNear = route.advance(initial, period * 2, period * 2);
+                    var firstFar = route.advance(initial, period / 2, period / 2);
+                    var laterFar = route.advance(initial, period * 1.5, period * 1.5);
+                    near(firstNear.distance(spawn.x(), spawn.z()), settings.orbit().periapsis(), "início do cometa");
+                    check(nextNear.distance(spawn.x(), spawn.z()) < laterNear.distance(spawn.x(), spawn.z()),
+                        "aproximações do cometa afastam-se do spawn");
+                    check(firstFar.distance(spawn.x(), spawn.z()) < laterFar.distance(spawn.x(), spawn.z()),
+                        "órbita do cometa se expande");
+                    var before = route.advance(initial, 0, period - .01);
+                    var after = route.advance(initial, 0, period + .01);
+                    check(after.distance(before.x(), before.z()) < .1, "curva contínua entre voltas");
+                    near(route.forecast(next, 3).inSeconds(), settings.orbit().previewSeconds() - 3, "previsão do cometa");
+                }
+            }
+        }
+        var custom = new NomadeConfig.Beacon(NomadeConfig.Route.STRAIGHT, settings.speed(), settings.legSeconds(),
+            0, settings.turnDegrees(), settings.safeRadius(), settings.distanceUnit(), new NomadeConfig.Origin(20, 240, 20),
+            settings.orbit());
+        var outward = new BeaconRoute(custom, spawn, 1234);
+        near(outward.advance(outward.initial(0), 3, 3).distance(spawn.x(), spawn.z()), 10 + settings.speed() * 3,
+            "rota reta sai para o lado oposto ao spawn");
+    }
+
+    private static void checkProgression(Expedition active) throws Exception {
+        var point = active.beacon();
+        var nearBeacon = new Vector3d(point.x(), point.y(), point.z());
+        var sheltered = new Expedition.Participant(null, null, nearBeacon, active.outside(nearBeacon, point), 0);
+        var distant = new Expedition.Participant(null, null, nearBeacon, 0, 2000);
+        set(active, "players", List.of(sheltered));
+        near(active.factors(nearBeacon, false).health(), 1, "tempo de graça");
+        check(!active.hunterEngages(sheltered), "caçador não persegue dentro das duas zonas no início");
+        set(active, "players", List.of(distant));
+        var distance = active.factors(nearBeacon, false);
+        check(distance.health() > 1 && distance.spawn() > 1, "pressão de distância do spawn junto ao beacon");
+        check(active.hunterExpected(distant) > active.config.hunter().baseAppearances(), "caçador progride com distância");
+        active.setTimeFactors(active.config.progression().timeGraceSeconds() + 3600);
+        set(active, "players", List.of(sheltered));
+        var age = active.factors(nearBeacon, false);
+        check(age.health() > 1 && age.cadence() > 1, "pressão por tempo junto ao beacon");
+        check(active.hunterEngages(sheltered), "caçador progride com tempo");
+        set(active, "players", List.of(sheltered, distant));
+        near(active.factors(nearBeacon, false).health(), age.health() + distance.health() - 1,
+            "tempo conta uma vez e distância soma na interseção");
+        var odds = BlockPressure.at(active.config.blocks(), active.players(), BlockPressure.Cell.at(nearBeacon));
+        for (double chance : odds) near(chance, 0, "tempo e distância do spawn não alteram blocos");
+        active.setTimeFactors(active.activeSeconds());
+    }
+
+    private static void verifyMarker(Expedition active) {
+        var collected = new java.util.ArrayList<MapMarker>();
+        active.world.getWorldMapManager().getMarkerProviders().get("nomade").update(active.world, null, new MarkersCollector() {
+            @Override public void add(MapMarker marker) { collected.add(marker); }
+            @Override public void addIgnoreViewDistance(MapMarker marker) { collected.add(marker); }
+            @Override public Predicate<PlayerRef> getPlayerMapFilter() { return player -> true; }
+            @Override public boolean isInViewDistance(double x, double z) { return true; }
+        });
+        check(collected.size() == 1 && "nomade-beacon".equals(collected.getFirst().id), "marcador registrado");
+    }
+
+    private static void set(Object owner, String name, Object value) throws ReflectiveOperationException {
+        var field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(owner, value);
+    }
+
+    private static void near(double got, double expected, String label) {
+        check(Math.abs(got - expected) < .0001, label + " esperado " + expected + ", recebido " + got);
+    }
+
+    private static void check(boolean success, String label) {
+        if (!success) throw new AssertionError(label);
+    }
+
+    private static void fail(Throwable problem) {
+        try (var writer = new PrintWriter(Files.newBufferedWriter(Path.of("failure")))) {
+            problem.printStackTrace(writer);
+        } catch (Exception unavailable) {
+            throw new IllegalStateException("falha gravando resultado", problem);
+        }
+    }
+}

@@ -1,0 +1,34 @@
+{
+  "Interactions": [
+    {
+      "Type": "Simple",
+      "RunTime": 0.12,
+      "Effects": {
+        "ItemPlayerAnimationsId": "Outlander_Sword",
+        "ItemAnimationId": "Guard",
+        "ClearAnimationOnFinish": true
+      },
+      "Next": {
+        "Type": "Wielding",
+        "RunTime": 0.43,
+        "Effects": {
+          "ItemAnimationId": "Guard",
+          "ClearAnimationOnFinish": true
+        },
+        "AngledWielding": {
+          "Angle": 0,
+          "AngleDistance": 90,
+          "DamageModifiers": {
+            "Physical": 0.5,
+            "Projectile": 0.5
+          }
+        }
+      }
+    }
+  ],
+  "Tags": {
+    "Attack": [
+      "Block"
+    ]
+  }
+}

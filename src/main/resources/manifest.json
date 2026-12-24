@@ -1,0 +1,11 @@
+{
+  "Group": "KevinAssis",
+  "Name": "Nomade",
+  "Version": "0.2.0",
+  "Description": "Nômade: siga o marcador e sobreviva em movimento.",
+  "Authors": [{"Name": "KevinAssis"}],
+  "IncludesAssetPack": true,
+  "Dependencies": {"Hytale:AssetModule": "*", "Hytale:NPC": "*"},
+  "ServerVersion": ">=0.8.1 <0.8.2",
+  "Main": "dev.nomade.NomadePlugin"
+}

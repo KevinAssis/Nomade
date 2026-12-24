@@ -1,0 +1,329 @@
+{
+  "Type": "Generic",
+  "Appearance": "Outlander_Hunter",
+  "NameTranslationKey": "server.nomade.hunter",
+  "MaxHealth": 85,
+  "DropList": "Drop_Outlander_Hunter",
+  "HotbarItems": [
+    "Weapon_Sword_Crude",
+    "Weapon_Shortbow_Crude"
+  ],
+  "HotbarSize": 3,
+  "DisableDamageGroups": [
+    "Self"
+  ],
+  "MotionControllerList": [
+    {
+      "Type": "Walk",
+      "MaxWalkSpeed": 4.2,
+      "Gravity": 12,
+      "MaxFallSpeed": 22,
+      "Acceleration": 14,
+      "MaxClimbHeight": 1
+    }
+  ],
+  "Instructions": [
+    {
+      "Continue": true,
+      "Instructions": [
+        {
+          "Reference": "Component_Instruction_Hit_Interrupt",
+          "Modify": {
+            "FlinchAnimation": "Hurt"
+          }
+        }
+      ]
+    },
+    {
+      "Instructions": [
+        {
+          "Sensor": {
+            "Reference": "Component_Sensor_Hit_Interrupted"
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          }
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterShieldGuard",
+            "Range": 3.4,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.8
+          },
+          "Actions": [
+            {
+              "Type": "NomadeHunterAttack",
+              "Attack": "Nomade_Hunter_ShieldGuard",
+              "AttackPauseRange": [
+                0.9,
+                0.9
+              ],
+              "ChargeFor": 0.62,
+              "SkipAiming": true,
+              "LineOfSight": false,
+              "AvoidFriendlyFire": false
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterSwordGuard",
+            "Range": 3.4,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "BodyMotion": {
+            "Type": "Nothing"
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.8
+          },
+          "Actions": [
+            {
+              "Type": "NomadeHunterAttack",
+              "Attack": "Nomade_Hunter_SwordGuard",
+              "AttackPauseRange": [
+                0.9,
+                0.9
+              ],
+              "ChargeFor": 0.62,
+              "SkipAiming": true,
+              "LineOfSight": false,
+              "AvoidFriendlyFire": false
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterSword",
+            "Range": 2.65,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "TreeMode": true,
+          "BodyMotion": {
+            "Type": "NomadeCombatStrafing",
+            "DesiredDistanceRange": [
+              1.7,
+              2.1
+            ],
+            "MoveThreshold": 0.15,
+            "StrafingFrequencyRange": [
+              1.1,
+              2.1
+            ],
+            "StrafingDurationRange": [
+              0.4,
+              0.75
+            ],
+            "RelativeForwardsSpeed": 0.9,
+            "RelativeBackwardsSpeed": 0.45
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.65
+          },
+          "Actions": [
+            {
+              "Type": "NomadeHunterAttack",
+              "Attack": "Outlander_Marauder_Sword_Swing_Left",
+              "AttackPauseRange": [
+                0.55,
+                0.9
+              ],
+              "InteractionVars": {
+                "Melee_Damage": "Nomade_Hunter_MeleeDamage"
+              }
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterDaggers",
+            "Range": 2.35,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "TreeMode": true,
+          "BodyMotion": {
+            "Type": "NomadeCombatStrafing",
+            "DesiredDistanceRange": [
+              1.4,
+              1.8
+            ],
+            "MoveThreshold": 0.15,
+            "StrafingFrequencyRange": [
+              1.1,
+              2.1
+            ],
+            "StrafingDurationRange": [
+              0.4,
+              0.75
+            ],
+            "RelativeForwardsSpeed": 0.9,
+            "RelativeBackwardsSpeed": 0.45
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.65
+          },
+          "Actions": [
+            {
+              "Type": "NomadeHunterAttack",
+              "Attack": "Outlander_Hunter_Daggers_Swing_Left_Right",
+              "AttackPauseRange": [
+                0.45,
+                0.75
+              ],
+              "InteractionVars": {
+                "Melee_Damage": "Nomade_Hunter_MeleeDamage"
+              }
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterSword",
+            "Range": 7.2,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "BodyMotion": {
+            "Type": "Seek",
+            "StopDistance": 1.95,
+            "SlowDownDistance": 2.5,
+            "RelativeSpeed": 0.95,
+            "RecomputeDistance": 0.7,
+            "AbortDistance": 7.4
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.5
+          }
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterDaggers",
+            "Range": 7.2,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "BodyMotion": {
+            "Type": "Seek",
+            "StopDistance": 1.95,
+            "SlowDownDistance": 2.5,
+            "RelativeSpeed": 0.95,
+            "RecomputeDistance": 0.7,
+            "AbortDistance": 7.4
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.5
+          }
+        },
+        {
+          "Sensor": {
+            "Type": "Target",
+            "TargetSlot": "NomadeHunterBow",
+            "Range": 19,
+            "Filters": [
+              {
+                "Type": "LineOfSight"
+              }
+            ]
+          },
+          "TreeMode": true,
+          "BodyMotion": {
+            "Type": "NomadeCombatStrafing",
+            "DesiredDistanceRange": [
+              6,
+              12
+            ],
+            "MoveThreshold": 1,
+            "StrafingFrequencyRange": [
+              1.8,
+              3.4
+            ],
+            "StrafingDurationRange": [
+              0.45,
+              0.8
+            ],
+            "RelativeForwardsSpeed": 0.8,
+            "RelativeBackwardsSpeed": 0.5
+          },
+          "HeadMotion": {
+            "Type": "Aim",
+            "RelativeTurnSpeed": 1.5,
+            "HitProbability": 0.78,
+            "Spread": 0.45
+          },
+          "Actions": [
+            {
+              "Type": "NomadeHunterAttack",
+              "Attack": "Outlander_Hunter_Bow_Shoot",
+              "AimingTimeRange": [
+                0.5,
+                0.9
+              ],
+              "AttackPauseRange": [
+                1.0,
+                1.6
+              ]
+            }
+          ]
+        },
+        {
+          "Sensor": {
+            "Type": "ReadPosition",
+            "Slot": "NomadeGoal",
+            "Range": 160
+          },
+          "BodyMotion": {
+            "Type": "Seek",
+            "StopDistance": 0.9,
+            "SlowDownDistance": 2.2,
+            "RelativeSpeed": 0.85,
+            "RecomputeDistance": 2,
+            "AbortDistance": 160
+          },
+          "HeadMotion": {
+            "Type": "Watch"
+          }
+        }
+      ]
+    }
+  ]
+}

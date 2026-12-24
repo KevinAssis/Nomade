@@ -1,0 +1,65 @@
+$C = "Common.ui";
+
+$C.@PageOverlay {
+    LayoutMode: Middle;
+    $C.@DecoratedContainer {
+        Anchor: (Width: 660, Height: 340);
+        Label {
+            Anchor: (Top: 24, Left: 26, Height: 32);
+            Text: "Perfis do Nômade";
+            Style: (FontSize: 24, TextColor: #F5D998, RenderBold: true);
+        }
+        Label #Folder {
+            Anchor: (Top: 65, Left: 26, Right: 26, Height: 24);
+            Style: (FontSize: 14, TextColor: #CBD3BC);
+        }
+        Group #InputGroup {
+            Anchor: (Top: 110, Left: 26, Right: 26, Height: 100);
+            $C.@DropdownBox #ProfileList {
+                @Anchor = (Top: 0, Left: 0);
+            }
+            $C.@TextField #ProfileName {
+                Anchor: (Left: 0, Top: 50, Width: 330, Height: 32);
+                PlaceholderText: "Nome do perfil";
+                MaxLength: 32;
+            }
+            $C.@SmallSecondaryTextButton #RefreshProfiles {
+                @Anchor = (Top: 0, Left: 348, Width: 138);
+                @Text = "Atualizar lista";
+            }
+        }
+        Label #ProfileStatus {
+            Anchor: (Top: 227, Left: 26, Right: 26, Height: 25);
+            Style: (FontSize: 13, TextColor: #F5D998, VerticalAlignment: Center);
+        }
+        Group #Actions {
+            Anchor: (Bottom: 23, Left: 26, Right: 26, Height: 36);
+            LayoutMode: Left;
+            $C.@SmallSecondaryTextButton #Export {
+                @Anchor = (Width: 140);
+                @Text = "Exportar JSON";
+            }
+            $C.@SmallSecondaryTextButton #Import {
+                @Anchor = (Width: 152, Left: 8);
+                @Text = "Importar e aplicar";
+            }
+            $C.@SmallTertiaryTextButton #Back {
+                @Anchor = (Width: 95, Left: 8);
+                @Text = "Voltar";
+            }
+        }
+        Group #ConfirmActions {
+            Anchor: (Bottom: 23, Left: 26, Right: 26, Height: 36);
+            LayoutMode: Left;
+            Visible: false;
+            $C.@SmallSecondaryTextButton #ConfirmOverwrite {
+                @Anchor = (Width: 148);
+                @Text = "Substituir JSON";
+            }
+            $C.@SmallTertiaryTextButton #CancelOverwrite {
+                @Anchor = (Width: 112, Left: 8);
+                @Text = "Cancelar";
+            }
+        }
+    }
+}

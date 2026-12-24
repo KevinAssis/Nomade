@@ -24,12 +24,17 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     private static final int ROWS = 8;
     private static final String LAYOUT = "NomadeSettings.ui";
     private static final String ROW = "NomadeSettingRow.ui";
+    private static final String PROFILES = "NomadeProfiles.ui";
+
+    private record Overwrite(NomadeProfiles.Existing existing, String name, NomadeConfig config) {}
 
     static final class Action {
         static final BuilderCodec<Action> CODEC = codec();
         String action;
         String view;
         String section;
+        String profileName;
+        String profile;
         final String[] values = new String[ROWS];
 
         private static BuilderCodec<Action> codec() {
@@ -37,6 +42,9 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
             builder.append(new KeyedCodec<>("Action", Codec.STRING), (data, value) -> data.action = value, data -> data.action).add();
             builder.append(new KeyedCodec<>("View", Codec.STRING), (data, value) -> data.view = value, data -> data.view).add();
             builder.append(new KeyedCodec<>("@Section", Codec.STRING), (data, value) -> data.section = value, data -> data.section).add();
+            builder.append(new KeyedCodec<>("@ProfileName", Codec.STRING),
+                (data, value) -> data.profileName = value, data -> data.profileName).add();
+            builder.append(new KeyedCodec<>("@Profile", Codec.STRING), (data, value) -> data.profile = value, data -> data.profile).add();
             for (int i = 0; i < ROWS; i++) {
                 int row = i;
                 builder.append(new KeyedCodec<>("@Field" + row, Codec.STRING),
@@ -53,6 +61,11 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     private int section;
     private int page;
     private String status = "";
+    private boolean viewingProfiles;
+    private String profileName = "";
+    private String profileStatus = "";
+    private List<String> profiles = List.of();
+    private Overwrite pendingOverwrite;
 
     NomadeSettingsPage(PlayerRef player, NomadePlugin plugin) {
         super(player, CustomPageLifetime.CanDismiss, Action.CODEC);
@@ -68,6 +81,10 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
 
     @Override
     public void build(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
+        if (viewingProfiles) {
+            buildProfiles(commands, events);
+            return;
+        }
         commands.append(LAYOUT);
         var entries = new java.util.ArrayList<DropdownEntryInfo>();
         for (int i = 0; i < sections.size(); i++) entries.add(option(sections.get(i).title(), Integer.toString(i)));
@@ -101,8 +118,37 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Previous", binding("previous"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Next", binding("next"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Save", binding("save"));
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#Profiles", binding("profiles"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Reload", EventData.of("Action", "reload"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Close", EventData.of("Action", "close"));
+    }
+
+    private void buildProfiles(UICommandBuilder commands, UIEventBuilder events) {
+        commands.append(PROFILES);
+        var entries = new java.util.ArrayList<DropdownEntryInfo>();
+        entries.add(option("Selecione um perfil", "__none"));
+        for (var name : profiles) entries.add(option(name, name));
+        commands.set("#ProfileList.Entries", entries);
+        commands.set("#ProfileList.Value", profiles.contains(profileName) ? profileName : "__none");
+        commands.set("#ProfileName.Value", profileName);
+        commands.set("#Folder.Text", plugin.profiles().folderLabel());
+        commands.set("#ProfileStatus.Text", profileStatus);
+        commands.set("#Actions.Visible", pendingOverwrite == null);
+        commands.set("#ConfirmActions.Visible", pendingOverwrite != null);
+        commands.set("#InputGroup.Visible", pendingOverwrite == null);
+        events.addEventBinding(CustomUIEventBindingType.ValueChanged, "#ProfileList",
+            EventData.of("Action", "choose-profile").put("@Profile", "#ProfileList.Value"), false);
+        profileButton(events, "#Export", "export");
+        profileButton(events, "#Import", "import");
+        profileButton(events, "#RefreshProfiles", "refresh-profiles");
+        profileButton(events, "#Back", "back");
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#ConfirmOverwrite", EventData.of("Action", "confirm-overwrite"));
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#CancelOverwrite", EventData.of("Action", "cancel-overwrite"));
+    }
+
+    private static void profileButton(UIEventBuilder events, String selector, String action) {
+        events.addEventBinding(CustomUIEventBindingType.Activating, selector,
+            EventData.of("Action", action).put("@ProfileName", "#ProfileName.Value"));
     }
 
     private static String row(int index) { return "#Fields[" + index + "]"; }
@@ -133,7 +179,9 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
             close();
             return;
         }
-        if ("reload".equals(data.action)) {
+        if (viewingProfiles) {
+            handleProfile(data);
+        } else if ("reload".equals(data.action)) {
             reload();
             status = "Valores atuais recarregados.";
         } else if (view().equals(data.view) && data.action != null) {
@@ -146,6 +194,10 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
                 case "previous" -> page = Math.max(0, page - 1);
                 case "next" -> page = Math.min(pageCount() - 1, page + 1);
                 case "save" -> save();
+                case "profiles" -> {
+                    viewingProfiles = true;
+                    refreshProfiles();
+                }
                 default -> { }
             }
         }
@@ -164,15 +216,19 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         }
     }
 
-    private void save() {
+    private NomadeConfig draft() {
         var document = opened.toJson();
-        try {
-            for (var group : sections) {
-                for (var field : group.fields()) {
-                    if (edits.containsKey(field.path())) field.write(document, edits.get(field.path()));
-                }
+        for (var group : sections) {
+            for (var field : group.fields()) {
+                if (edits.containsKey(field.path())) field.write(document, edits.get(field.path()));
             }
-            plugin.applyConfig(opened, NomadeConfig.fromJson(document));
+        }
+        return NomadeConfig.fromJson(document);
+    }
+
+    private void save() {
+        try {
+            plugin.applyConfig(opened, draft());
             reload();
             status = "Configurações salvas e aplicadas.";
         } catch (IllegalArgumentException | IllegalStateException invalid) {
@@ -180,6 +236,71 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         } catch (IOException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Falha ao salvar as configurações do Nômade");
             status = "Não foi possível gravar nomade.json. As configurações em uso foram preservadas.";
+        }
+    }
+
+    private void refreshProfiles() {
+        try {
+            profiles = plugin.profiles().names();
+        } catch (IOException failure) {
+            profileStatus = "Não foi possível listar os perfis. " + failure.getMessage();
+        }
+    }
+
+    private void handleProfile(Action data) {
+        if (data.action == null) return;
+        if (pendingOverwrite != null) {
+            if ("confirm-overwrite".equals(data.action)) {
+                var pending = pendingOverwrite;
+                pendingOverwrite = null;
+                export(pending.name, pending.config, pending.existing);
+            } else if ("cancel-overwrite".equals(data.action)) {
+                pendingOverwrite = null;
+                profileStatus = "Substituição cancelada.";
+            }
+            return;
+        }
+        if (data.profileName != null) {
+            if (data.profileName.length() > 64) {
+                profileStatus = "O nome do perfil deve ter até 32 caracteres.";
+                return;
+            }
+            profileName = data.profileName.strip();
+        }
+        try {
+            switch (data.action) {
+                case "choose-profile" -> {
+                    if (profiles.contains(data.profile)) profileName = data.profile;
+                }
+                case "export" -> export(profileName, draft(), null);
+                case "import" -> {
+                    var imported = plugin.profiles().load(profileName);
+                    plugin.applyConfig(opened, imported);
+                    reload();
+                    status = profileStatus = "Perfil " + profileName + " importado e aplicado neste mundo.";
+                }
+                case "refresh-profiles" -> {
+                    profileStatus = "Lista atualizada.";
+                    refreshProfiles();
+                }
+                case "back" -> viewingProfiles = false;
+                default -> { }
+            }
+        } catch (IllegalArgumentException | IllegalStateException | IOException invalid) {
+            profileStatus = invalid.getMessage();
+        }
+    }
+
+    private void export(String name, NomadeConfig config, NomadeProfiles.Existing confirmed) {
+        try {
+            var file = plugin.profiles().export(name, config, confirmed);
+            profileStatus = "Perfil exportado: " + file.getFileName();
+            refreshProfiles();
+        } catch (NomadeProfiles.AlreadyExists exists) {
+            pendingOverwrite = new Overwrite(exists.profile, name, config);
+            profileStatus = "Substituir " + exists.profile.name() + "?";
+        } catch (IllegalArgumentException | IOException invalid) {
+            profileStatus = invalid.getMessage();
         }
     }
 

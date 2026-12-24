@@ -84,6 +84,7 @@ final class LocalSmoke {
         new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
         check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
         checkMenu(plugin, dummyPlayer);
+        checkProfiles(plugin, dummyPlayer);
         var equipment = checkEquipment(config);
 
         var point = new Vector3d(8.5, 240.5, 8.5);
@@ -194,7 +195,7 @@ final class LocalSmoke {
                 checkLiveConfig(plugin, active, store);
                 Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, "
                     + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, "
-                    + "sorteio e equipamento do caçador, HP e dano.\n");
+                    + "perfis JSON globais e importação ao vivo, equipamento do caçador, HP e dano.\n");
             } catch (Throwable problem) {
                 fail(problem);
             }
@@ -262,7 +263,7 @@ final class LocalSmoke {
         var commands = new UICommandBuilder();
         var events = new UIEventBuilder();
         page.build(null, commands, events, null);
-        check(commands.getCommands().length > 20 && events.getEvents().length == 6, "comandos e ações do menu gerados");
+        check(commands.getCommands().length > 20 && events.getEvents().length == 7, "comandos e ações do menu gerados");
         var selectors = java.util.Arrays.stream(commands.getCommands()).map(command -> command.selector)
             .filter(java.util.Objects::nonNull).toList();
         check(selectors.containsAll(List.of("#Previous.Visible", "#Next.Visible")), "navegação usa seletor aceito pelo cliente");
@@ -314,6 +315,94 @@ final class LocalSmoke {
         } catch (IllegalArgumentException expectedError) {
             check(expectedError.getMessage().contains("Raio"), "erro de validação identifica o campo");
         }
+    }
+
+    private static void checkProfiles(NomadePlugin plugin, PlayerRef player) throws Exception {
+        var userData = Path.of("perfil-teste", "UserData").toAbsolutePath();
+        var save = userData.resolve("Saves/Mundo-A");
+        var otherSave = userData.resolve("Saves/Mundo-B");
+        var shared = userData.resolve("NomadeProfiles");
+        var first = NomadeProfiles.directory(save.resolve("universe"), save.resolve("mods/KevinAssis_Nomade"));
+        var second = NomadeProfiles.directory(otherSave.resolve("universe"), otherSave.resolve("mods/KevinAssis_Nomade"));
+        check(first.equals(shared) && second.equals(shared), "mundos solo compartilham o mesmo diretório de perfis");
+        var fallback = NomadeProfiles.directory(Path.of("dedicado/universe"), save.resolve("mods/KevinAssis_Nomade"));
+        check(fallback.equals(shared), "diretório de dados identifica o save integrado");
+        var initial = plugin.config;
+        new NomadeProfiles(first).export("Compartilhado", initial, null);
+        check(new NomadeProfiles(second).load("Compartilhado").equals(initial), "perfil exportado em A é importável em B");
+
+        var permissions = PermissionsModule.get();
+        permissions.addUserToGroup(player.getUuid(), "hytale:Admin");
+        var page = new NomadeSettingsPage(player, plugin);
+        page.handleDataEvent(null, null, """
+            {"Action":"profiles","View":"0/0","@Field5":"421"}
+            """);
+        var profilesCommands = new UICommandBuilder();
+        var profilesEvents = new UIEventBuilder();
+        page.build(null, profilesCommands, profilesEvents, null);
+        var selectors = java.util.Arrays.stream(profilesCommands.getCommands()).map(command -> command.selector).toList();
+        check(selectors.containsAll(List.of("#ProfileList.Entries", "#InputGroup.Visible", "#ConfirmActions.Visible"))
+            && profilesEvents.getEvents().length == 7, "comandos e ações da tela de perfis");
+        page.handleDataEvent(null, null, """
+            {"Action":"export","@ProfileName":"Expedição-1"}
+            """);
+        var archive = plugin.profiles();
+        check(archive.names().contains("Expedição-1") && archive.load("Expedição-1").hud().width() == 421
+            && plugin.config == initial, "exportação inclui rascunho sem aplicar ao mundo");
+        page.handleDataEvent(null, null, """
+            {"Action":"back","@ProfileName":"Expedição-1"}
+            """);
+        page.handleDataEvent(null, null, """
+            {"Action":"profiles","View":"0/0","@Field5":"486"}
+            """);
+        page.handleDataEvent(null, null, """
+            {"Action":"export","@ProfileName":"Expedição-1"}
+            """);
+        check(archive.load("Expedição-1").hud().width() == 421, "sobrescrita depende de confirmação");
+        page.handleDataEvent(null, null, """
+            {"Action":"cancel-overwrite"}
+            """);
+        check(archive.load("Expedição-1").hud().width() == 421, "cancelar preserva o arquivo");
+        page.handleDataEvent(null, null, """
+            {"Action":"export","@ProfileName":"Expedição-1"}
+            """);
+        page.handleDataEvent(null, null, """
+            {"Action":"confirm-overwrite"}
+            """);
+        check(archive.load("Expedição-1").hud().width() == 486, "confirmação substitui o JSON existente");
+
+        var storage = NomadeProfiles.directory(Universe.get().getPath(), plugin.getDataDirectory());
+        page.handleDataEvent(null, null, """
+            {"Action":"export","@ProfileName":"Expedição-1"}
+            """);
+        Files.writeString(storage.resolve("Expedição-1.json"), "{\"hud\":{\"width\":510}}");
+        page.handleDataEvent(null, null, """
+            {"Action":"confirm-overwrite"}
+            """);
+        check(archive.load("Expedição-1").hud().width() == 510, "substituição detecta arquivo trocado após solicitar confirmação");
+        page.handleDataEvent(null, null, """
+            {"Action":"import","@ProfileName":"Expedição-1"}
+            """);
+        var imported = plugin.config;
+        check(imported.hud().width() == 510 && NomadeConfig.load(plugin.getDataDirectory()).equals(imported),
+            "JSON substituído na biblioteca é aplicado e gravado no mundo");
+        Files.writeString(storage.resolve("Invalido.json"), "{\"hud\": null}");
+        page.handleDataEvent(null, null, """
+            {"Action":"import","@ProfileName":"Invalido"}
+            """);
+        check(plugin.config == imported, "JSON inválido preserva as configurações ativas");
+        try {
+            archive.export("../fora", initial, null);
+            throw new AssertionError("nome de perfil inválido aceito");
+        } catch (IllegalArgumentException expected) {
+            check(Files.notExists(storage.resolveSibling("fora.json")), "nome fica restrito à biblioteca");
+        }
+        permissions.removeUserFromGroup(player.getUuid(), "hytale:Admin");
+        page.handleDataEvent(null, null, """
+            {"Action":"import","@ProfileName":"Expedição-1"}
+            """);
+        check(plugin.config == imported, "importação revalida OP");
+        plugin.applyConfig(imported, initial);
     }
 
     private static void flatten(com.google.gson.JsonObject object, String prefix, java.util.Set<String> keys) {

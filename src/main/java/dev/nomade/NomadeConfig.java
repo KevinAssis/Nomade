@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -111,14 +112,35 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
     static NomadeConfig load(Path directory) throws IOException {
         Files.createDirectories(directory);
         var path = directory.resolve("nomade.json");
-        String defaults;
-        try (var stream = Objects.requireNonNull(NomadeConfig.class.getResourceAsStream("/nomade-defaults.json"))) {
-            defaults = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        String defaults = defaults();
         if (Files.notExists(path)) Files.writeString(path, defaults);
-        var merged = JsonParser.parseString(defaults).getAsJsonObject();
-        merge(merged, JsonParser.parseString(Files.readString(path)).getAsJsonObject());
-        return fromJson(merged);
+        return mergeWithDefaults(defaults, JsonParser.parseString(Files.readString(path)).getAsJsonObject());
+    }
+
+    static NomadeConfig readProfile(String json) throws IOException {
+        try {
+            var document = JsonParser.parseString(json).getAsJsonObject();
+            var baseline = JsonParser.parseString(defaults()).getAsJsonObject();
+            if (document.keySet().stream().noneMatch(baseline::has)) {
+                throw new IllegalArgumentException("O arquivo não contém configurações do Nômade.");
+            }
+            merge(baseline, document);
+            return fromJson(baseline);
+        } catch (JsonParseException | IllegalStateException | NullPointerException invalid) {
+            throw new IllegalArgumentException("O perfil tem JSON inválido ou valores incompatíveis.", invalid);
+        }
+    }
+
+    private static NomadeConfig mergeWithDefaults(String defaults, JsonObject overrides) {
+        var baseline = JsonParser.parseString(defaults).getAsJsonObject();
+        merge(baseline, overrides);
+        return fromJson(baseline);
+    }
+
+    private static String defaults() throws IOException {
+        try (var stream = Objects.requireNonNull(NomadeConfig.class.getResourceAsStream("/nomade-defaults.json"))) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     JsonObject toJson() {
@@ -131,10 +153,12 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         return result;
     }
 
+    String asFile() { return GSON.toJson(this) + System.lineSeparator(); }
+
     void save(Path directory) throws IOException {
         var temp = Files.createTempFile(directory, "nomade-", ".tmp");
         try {
-            Files.writeString(temp, GSON.toJson(this) + System.lineSeparator());
+            Files.writeString(temp, asFile());
             Files.move(temp, directory.resolve("nomade.json"), StandardCopyOption.REPLACE_EXISTING,
                 StandardCopyOption.ATOMIC_MOVE);
         } finally {

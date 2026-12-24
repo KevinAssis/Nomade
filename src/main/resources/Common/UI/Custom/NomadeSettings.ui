@@ -51,6 +51,10 @@ $C.@PageOverlay {
                 @Anchor = (Width: 123, Left: 8);
                 @Text = "Recarregar";
             }
+            $C.@SmallSecondaryTextButton #Profiles {
+                @Anchor = (Width: 125, Left: 8);
+                @Text = "Perfis JSON";
+            }
             $C.@SmallTertiaryTextButton #Close {
                 @Anchor = (Width: 92, Left: 8);
                 @Text = "Fechar";

@@ -5,6 +5,7 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
 import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.events.StartWorldEvent;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
@@ -16,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class NomadePlugin extends JavaPlugin {
     private final ConcurrentHashMap<World, Expedition> expeditions = new ConcurrentHashMap<>();
     volatile NomadeConfig config;
+    private NomadeProfiles profiles;
     ComponentType<EntityStore, CreatureSystems.Stats> stats;
     ComponentType<EntityStore, CreatureSystems.Extra> extra;
 
@@ -50,6 +52,11 @@ public final class NomadePlugin extends JavaPlugin {
 
     Expedition expedition(World world) {
         return expeditions.get(world);
+    }
+
+    synchronized NomadeProfiles profiles() {
+        if (profiles == null) profiles = new NomadeProfiles(NomadeProfiles.directory(Universe.get().getPath(), getDataDirectory()));
+        return profiles;
     }
 
     synchronized void applyConfig(NomadeConfig expected, NomadeConfig next) throws IOException {

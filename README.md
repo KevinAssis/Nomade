@@ -20,6 +20,16 @@ O menu tem categorias para mundos e HUD, marcador, órbita, criaturas, caçador,
 
 **Recarregar** descarta o rascunho local e exibe a configuração em uso. Se outro operador salvar durante sua edição, o menu pede que você recarregue antes de tentar salvar novamente.
 
+## Perfis JSON entre mundos
+
+No menu `/nomade`, abra **Perfis JSON**. Em jogo solo, os perfis ficam em **`UserData/NomadeProfiles`**, uma pasta da instalação compartilhada por todos os saves. Em servidor dedicado, ficam em `mods/KevinAssis_Nomade/profiles`.
+
+- **Exportar JSON** grava os valores mostrados no menu e as alterações ainda em rascunho em `<nome>.json`. A configuração ativa do mundo fica como estava. Para substituir um perfil com o mesmo nome, confirme em **Substituir JSON**.
+- **Importar e aplicar** carrega o perfil escolhido e grava suas configurações no mundo aberto. Os efeitos passam a usar os novos valores no próximo tick.
+- Para mover um perfil entre instalações, copie o JSON para a pasta de perfis da outra instalação e use **Atualizar lista**. Você também pode substituir o arquivo na pasta compartilhada e importá-lo novamente. Um `nomade.json` existente pode ser copiado para essa pasta com o nome desejado.
+
+Os perfis contêm regras, rotas, equipamento e HUD. O tempo acumulado e a posição do marcador são dados do mundo. A rota importada pode reposicionar o marcador pelas regras de troca de rota. Use nomes de até 32 caracteres com letras, números, hífen ou sublinhado.
+
 ## Rotas do marcador
 
 | `beacon.route` | Movimento e controles |
@@ -149,6 +159,6 @@ export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
 ./scripts/test-local.sh
 ```
 
-O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu e aplicação ao vivo. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
+O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu, aplicação ao vivo e exportação, substituição e importação de perfis compartilhados. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
 
 Código sob a [licença MIT](LICENSE).

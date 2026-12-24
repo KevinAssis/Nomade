@@ -1,7 +1,7 @@
 {
   "Group": "KevinAssis",
   "Name": "Nomade",
-  "Version": "0.3.0",
+  "Version": "0.3.1",
   "Description": "Nômade: siga o marcador e sobreviva em movimento.",
   "Authors": [{"Name": "KevinAssis"}],
   "IncludesAssetPack": true,

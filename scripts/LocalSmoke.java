@@ -193,6 +193,10 @@ final class LocalSmoke {
         var events = new UIEventBuilder();
         page.build(null, commands, events, null);
         check(commands.getCommands().length > 20 && events.getEvents().length == 6, "comandos e ações do menu gerados");
+        var selectors = java.util.Arrays.stream(commands.getCommands()).map(command -> command.selector)
+            .filter(java.util.Objects::nonNull).toList();
+        check(selectors.containsAll(List.of("#Previous.Visible", "#Next.Visible")), "navegação usa seletor aceito pelo cliente");
+        check(selectors.stream().noneMatch(selector -> selector.endsWith(".Enabled")), "menu não envia Enabled ao cliente");
         var original = plugin.config;
         page.handleDataEvent(null, null, """
             {"Action":"section","View":"0/0","@Section":"1","@Field5":"420"}

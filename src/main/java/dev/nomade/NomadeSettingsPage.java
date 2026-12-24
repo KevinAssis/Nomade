@@ -75,8 +75,8 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         commands.set("#Section.Value", Integer.toString(section));
         commands.set("#Heading.Text", sections.get(section).title());
         commands.set("#Page.Text", (page + 1) + " / " + pageCount());
-        commands.set("#Previous.Enabled", page > 0);
-        commands.set("#Next.Enabled", page + 1 < pageCount());
+        commands.set("#Previous.Visible", page > 0);
+        commands.set("#Next.Visible", page + 1 < pageCount());
         commands.set("#Status.Text", status);
 
         var document = opened.toJson();

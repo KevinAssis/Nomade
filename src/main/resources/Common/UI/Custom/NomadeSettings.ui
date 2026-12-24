@@ -1,0 +1,60 @@
+$C = "Common.ui";
+
+$C.@PageOverlay {
+    LayoutMode: Middle;
+    $C.@DecoratedContainer {
+        Anchor: (Width: 790, Height: 600);
+        Label {
+            Anchor: (Top: 20, Left: 26, Height: 36);
+            Text: "Nômade";
+            Style: (FontSize: 27, TextColor: #F5D998, RenderBold: true);
+        }
+        $C.@DropdownBox #Section {
+            @Anchor = (Top: 66, Left: 26, Width: 330);
+        }
+        Group {
+            Anchor: (Top: 64, Right: 26, Width: 280, Height: 36);
+            LayoutMode: Left;
+            $C.@SmallSecondaryTextButton #Previous {
+                @Anchor = (Width: 100);
+                @Text = "Anterior";
+            }
+            Label #Page {
+                Anchor: (Width: 76);
+                Style: (FontSize: 14, TextColor: #CBD3BC, HorizontalAlignment: Center, VerticalAlignment: Center);
+            }
+            $C.@SmallSecondaryTextButton #Next {
+                @Anchor = (Width: 100);
+                @Text = "Próxima";
+            }
+        }
+        Label #Heading {
+            Anchor: (Top: 112, Left: 26, Height: 23);
+            Style: (FontSize: 17, TextColor: #F5D998, RenderBold: true);
+        }
+        Group #Fields {
+            Anchor: (Top: 144, Left: 26, Right: 26, Height: 344);
+            LayoutMode: Top;
+        }
+        Label #Status {
+            Anchor: (Top: 501, Left: 26, Right: 26, Height: 23);
+            Style: (FontSize: 13, TextColor: #F5D998, VerticalAlignment: Center);
+        }
+        Group {
+            Anchor: (Bottom: 23, Left: 26, Right: 26, Height: 35);
+            LayoutMode: Left;
+            $C.@SmallSecondaryTextButton #Save {
+                @Anchor = (Width: 128);
+                @Text = "Salvar e aplicar";
+            }
+            $C.@SmallSecondaryTextButton #Reload {
+                @Anchor = (Width: 123, Left: 8);
+                @Text = "Recarregar";
+            }
+            $C.@SmallTertiaryTextButton #Close {
+                @Anchor = (Width: 92, Left: 8);
+                @Text = "Fechar";
+            }
+        }
+    }
+}

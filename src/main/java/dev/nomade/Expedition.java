@@ -38,7 +38,9 @@ final class Expedition {
     private static final Gson GSON = new Gson();
     final World world;
     final NomadePlugin plugin;
-    final NomadeConfig config;
+    NomadeConfig config;
+    private volatile boolean enabled;
+    private boolean routeChanged;
     private final Path stateFile;
     private final double[] nextBlocks;
     private double time;
@@ -57,20 +59,24 @@ final class Expedition {
         this.world = world;
         this.plugin = plugin;
         config = plugin.config;
+        enabled = config.worlds().contains(world.getName());
         stateFile = world.getSavePath().resolve("Nomade-beacon.json");
         nextBlocks = config.blocks().conversions().stream().mapToDouble(NomadeConfig.Conversion::intervalSeconds).toArray();
         nextHunter = config.hunter().intervalSeconds();
         saved = load();
         world.getWorldMapManager().addMarkerProvider("nomade", (current, player, collector) -> {
             var point = beacon();
-            if (point == null) return;
+            if (!enabled || point == null) return;
             collector.addIgnoreViewDistance(new MapMarkerBuilder("nomade-beacon", "Coordinate.png",
                 new Transform(point.x(), point.y(), point.z())).withIconSize(MapMarkerIconSize.Major)
                 .withName(Message.raw("Nômade")).build());
         });
     }
 
-    void tick(float dt, Store<EntityStore> store) {
+    void tick(float dt, Store<EntityStore> store, NomadeConfig next) {
+        boolean changed = config != next;
+        if (changed) reconfigure(next);
+        if (!enabled && !changed) return;
         var online = new ArrayList<Participant>();
         for (var ref : world.getPlayerRefs()) {
             var entity = ref.getReference();
@@ -78,11 +84,12 @@ final class Expedition {
             var player = store.getComponent(entity, Player.getComponentType());
             var transform = store.getComponent(entity, TransformComponent.getComponentType());
             if (player == null || transform == null || !transform.getPosition().isFinite()) continue;
-            if (!config.hud().enabled() || player.getGameMode() != GameMode.Adventure) {
+            if (!enabled || !config.hud().enabled() || player.getGameMode() != GameMode.Adventure
+                || hudSettingsChanged(player)) {
                 var hud = player.getHudManager();
                 if (hud.getCustomHud(NomadeHud.KEY) != null) hud.removeCustomHud(ref, NomadeHud.KEY);
             }
-            if (player.getGameMode() != GameMode.Adventure
+            if (!enabled || player.getGameMode() != GameMode.Adventure
                 || store.getComponent(entity, DeathComponent.getComponentType()) != null) continue;
             online.add(new Participant(ref, player, new Vector3d(transform.getPosition()), 0, 0));
         }
@@ -93,7 +100,7 @@ final class Expedition {
         }
         time += dt;
         // Sample positions and advance the route together, including when applying pressure to existing NPCs.
-        if (sampledAt != 0 && time - sampledAt < .25) return;
+        if (!changed && sampledAt != 0 && time - sampledAt < .25) return;
         double delta = time - sampledAt;
         sampledAt = time;
         advanceRoute(delta, online.getFirst().position);
@@ -115,12 +122,16 @@ final class Expedition {
         }
         if (any) {
             var snapshot = players;
-            world.execute(() -> BlockPressure.apply(world, config.blocks(), snapshot, due));
+            world.execute(() -> {
+                if (plugin.config == next) BlockPressure.apply(world, next.blocks(), snapshot, due);
+            });
         }
         if (config.hunter().enabled() && time >= nextHunter) {
             nextHunter = time + config.hunter().intervalSeconds();
             var snapshot = players;
-            world.execute(() -> CreatureSystems.spawnHunters(this, store, snapshot));
+            world.execute(() -> {
+                if (plugin.config == next) CreatureSystems.spawnHunters(this, store, snapshot);
+            });
         }
         if (config.hud().enabled() && time >= nextHud) {
             nextHud = time + .5;
@@ -132,12 +143,57 @@ final class Expedition {
         }
     }
 
+    boolean enabled() { return enabled; }
+
+    private boolean hudSettingsChanged(Player player) {
+        return player.getHudManager().getCustomHud(NomadeHud.KEY) instanceof NomadeHud hud
+            && !hud.matches(config.hud());
+    }
+
+    private void reconfigure(NomadeConfig next) {
+        var previous = config;
+        config = next;
+        boolean wasEnabled = enabled;
+        enabled = next.worlds().contains(world.getName());
+        for (int i = 0; i < nextBlocks.length; i++) {
+            var oldRule = previous.blocks().conversions().get(i);
+            var newRule = next.blocks().conversions().get(i);
+            if (!wasEnabled || oldRule.intervalSeconds() != newRule.intervalSeconds()
+                || oldRule.probability() == 0 && newRule.probability() > 0) {
+                nextBlocks[i] = time + newRule.intervalSeconds();
+            }
+        }
+        if (!wasEnabled || !previous.hunter().enabled() || previous.hunter().intervalSeconds() != next.hunter().intervalSeconds()) {
+            nextHunter = time + next.hunter().intervalSeconds();
+        }
+        if (!previous.beacon().equals(next.beacon())) route = null;
+        routeChanged |= previous.beacon().route() != next.beacon().route()
+            || !java.util.Objects.equals(previous.beacon().origin(), next.beacon().origin());
+        if (saved != null && saved.worldSpawn != null && routeChanged) {
+            var updated = new BeaconRoute(next.beacon(), saved.worldSpawn, world.getWorldConfig().getSeed());
+            var point = saved.point;
+            var relocated = java.util.Objects.equals(previous.beacon().origin(), next.beacon().origin())
+                && next.beacon().route() != NomadeConfig.Route.COMET
+                ? new BeaconRoute.Point(point.x(), point.y(), point.z(), 0, 0)
+                : updated.initial(saved.activeSeconds);
+            saved = new Saved(relocated, saved.activeSeconds, saved.worldSpawn);
+            route = updated;
+            routeChanged = false;
+            save();
+        }
+        setTimeFactors(activeSeconds());
+        nextHud = 0;
+        revision++;
+        if (wasEnabled && !enabled) save();
+    }
+
     void advanceRoute(double delta, Vector3dc spawnFallback) {
         var current = saved;
         var spawn = current != null && current.worldSpawn != null ? current.worldSpawn : worldSpawn(spawnFallback);
         if (route == null) route = new BeaconRoute(config.beacon(), spawn, world.getWorldConfig().getSeed());
         double elapsed = current == null ? 0 : current.activeSeconds;
-        var previous = current == null ? route.initial(0) : current.point;
+        var previous = current == null || routeChanged ? route.initial(elapsed) : current.point;
+        routeChanged = false;
         var point = route.advance(previous, delta, elapsed + delta);
         saved = new Saved(point, elapsed + delta, spawn);
         setTimeFactors(elapsed + delta);

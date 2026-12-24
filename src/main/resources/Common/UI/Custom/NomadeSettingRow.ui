@@ -1,0 +1,20 @@
+$C = "Common.ui";
+
+Group {
+    Anchor: (Height: 43);
+    Label #Title {
+        Anchor: (Top: 2, Left: 0, Width: 390, Height: 18);
+        Style: (FontSize: 14, TextColor: #E8EFE6, RenderBold: true, VerticalAlignment: Center);
+    }
+    Label #Help {
+        Anchor: (Top: 21, Left: 0, Width: 390, Height: 17);
+        Style: (FontSize: 11, TextColor: #B9C5B9, VerticalAlignment: Center);
+    }
+    $C.@TextField #Text {
+        Anchor: (Top: 4, Left: 397, Width: 330, Height: 32);
+        MaxLength: 1024;
+    }
+    $C.@DropdownBox #Choice {
+        @Anchor = (Top: 4, Left: 397, Width: 330);
+    }
+}

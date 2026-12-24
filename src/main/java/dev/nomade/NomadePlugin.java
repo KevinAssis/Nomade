@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class NomadePlugin extends JavaPlugin {
     private final ConcurrentHashMap<World, Expedition> expeditions = new ConcurrentHashMap<>();
-    NomadeConfig config;
+    volatile NomadeConfig config;
     ComponentType<EntityStore, CreatureSystems.Stats> stats;
     ComponentType<EntityStore, CreatureSystems.Extra> extra;
 
@@ -41,12 +41,21 @@ public final class NomadePlugin extends JavaPlugin {
         registry.registerSystem(creatures.new OutgoingDamage());
         NPCPlugin.get().registerCoreComponentType("NomadeHunterAttack", () -> new HunterBrain.AttackBuilder(this));
         NPCPlugin.get().registerCoreComponentType("NomadeCombatStrafing", () -> new HunterBrain.StrafingBuilder(this));
-        getEventRegistry().registerGlobal(StartWorldEvent.class, event -> expedition(event.getWorld()));
+        getCommandRegistry().registerCommand(new NomadeCommand(this));
+        getEventRegistry().registerGlobal(StartWorldEvent.class, event -> {
+            var world = event.getWorld();
+            if (config.worlds().contains(world.getName())) expeditions.computeIfAbsent(world, key -> new Expedition(key, this));
+        });
     }
 
     Expedition expedition(World world) {
-        if (!config.worlds().contains(world.getName())) return null;
-        return expeditions.computeIfAbsent(world, key -> new Expedition(key, this));
+        return expeditions.get(world);
+    }
+
+    synchronized void applyConfig(NomadeConfig expected, NomadeConfig next) throws IOException {
+        if (config != expected) throw new IllegalStateException("Outro operador salvou alterações. Recarregue o menu.");
+        next.save(getDataDirectory());
+        config = next;
     }
 
     @Override
@@ -57,8 +66,13 @@ public final class NomadePlugin extends JavaPlugin {
     final class Clock extends TickingSystem<EntityStore> {
         @Override
         public void tick(float dt, int index, Store<EntityStore> store) {
-            var active = expedition(store.getExternalData().getWorld());
-            if (active != null) active.tick(dt, store);
+            var world = store.getExternalData().getWorld();
+            var settings = config;
+            var active = expedition(world);
+            if (active == null && settings.worlds().contains(world.getName())) {
+                active = expeditions.computeIfAbsent(world, key -> new Expedition(key, NomadePlugin.this));
+            }
+            if (active != null) active.tick(dt, store, settings);
         }
     }
 }

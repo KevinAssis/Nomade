@@ -1,5 +1,7 @@
 package dev.nomade;
 
+import com.hypixel.hytale.component.AddReason;
+import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.math.vector.Rotation3f;
 import com.hypixel.hytale.protocol.packets.worldmap.MapMarker;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
@@ -9,7 +11,9 @@ import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
 import com.hypixel.hytale.server.core.modules.entitystats.asset.DefaultEntityStatTypes;
+import com.hypixel.hytale.server.core.permissions.PermissionsModule;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
+import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -78,6 +82,7 @@ final class LocalSmoke {
         var dummyPlayer = new PlayerRef(null, java.util.UUID.randomUUID(), "NomadeTest", "pt-BR", null, null);
         new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
         check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
+        checkMenu(plugin, dummyPlayer);
 
         var point = new Vector3d(8.5, 240.5, 8.5);
         var first = new Expedition.Participant(null, null, point, 2, 0);
@@ -143,7 +148,13 @@ final class LocalSmoke {
         var other = NPCPlugin.get().spawnNPC(store, "Sheep", null, new Vector3d(23.5, 240, 23.5), new Rotation3f());
         var ref = spawned.get();
         check(result == SpawnTestResult.TEST_OK && ref != null && other != null, "surgimento validado do caçador " + result);
-        var victim = other.left();
+        var original = other.left();
+        check(store.getComponent(original, plugin.stats) != null, "NPC registrado antes de descarregar");
+        var holder = store.removeEntity(original, RemoveReason.UNLOAD);
+        check(holder.getComponent(plugin.stats) != null, "o holder de restauração contém os atributos do mod");
+        var victim = store.addEntity(holder, AddReason.LOAD);
+        check(victim != null && store.getComponent(victim, plugin.stats) != null,
+            "NPC recarregado sem duplicar seu componente");
         var stats = store.getComponent(ref, EntityStatMap.getComponentType());
         int health = DefaultEntityStatTypes.getHealth();
         double baseHealth = stats.get(health).getMax();
@@ -163,12 +174,104 @@ final class LocalSmoke {
                 DamageSystems.executeDamage(victim, store, damage);
                 check(!damage.isCancelled(), "ataque a NPC de outro papel");
                 near(damage.getAmount(), 20, "evento de dano multiplicado");
-                Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, HUD (comandos), curvas, "
-                    + "interseção, ar/água/lava, chão de spawn, caçador, HP e dano.\n");
+                checkLiveConfig(plugin, active, store);
+                Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, "
+                    + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, caçador, HP e dano.\n");
             } catch (Throwable problem) {
                 fail(problem);
             }
         }));
+    }
+
+    private static void checkMenu(NomadePlugin plugin, PlayerRef player) throws Exception {
+        var permissions = PermissionsModule.get();
+        check(!NomadeCommand.isOperator(player.getUuid()), "jogador comum não tem acesso ao menu");
+        permissions.addUserToGroup(player.getUuid(), "hytale:Admin");
+        check(NomadeCommand.isOperator(player.getUuid()), "acesso de operador");
+        var page = new NomadeSettingsPage(player, plugin);
+        var commands = new UICommandBuilder();
+        var events = new UIEventBuilder();
+        page.build(null, commands, events, null);
+        check(commands.getCommands().length > 20 && events.getEvents().length == 6, "comandos e ações do menu gerados");
+        var original = plugin.config;
+        page.handleDataEvent(null, null, """
+            {"Action":"section","View":"0/0","@Section":"1","@Field5":"420"}
+            """);
+        page.handleDataEvent(null, null, """
+            {"Action":"save","View":"1/0","@Field1":"0.5"}
+            """);
+        var edited = plugin.config;
+        check(edited.hud().width() == 420 && edited.beacon().speed() == .5,
+            "evento Salvar aplica os valores digitados em duas categorias");
+        permissions.removeUserFromGroup(player.getUuid(), "hytale:Admin");
+        check(!NomadeCommand.isOperator(player.getUuid()), "acesso revogado");
+        page.handleDataEvent(null, null, """
+            {"Action":"save","View":"1/0","@Field1":"2"}
+            """);
+        check(plugin.config == edited, "permissão revalidada ao salvar");
+        plugin.applyConfig(edited, original);
+
+        var document = plugin.config.toJson();
+        var seen = new java.util.HashSet<String>();
+        var form = SettingsForm.sections(document);
+        for (var section : form) {
+            for (var field : section.fields()) {
+                check(seen.add(field.path()), "campo duplicado " + field.path());
+                field.write(document, field.read(document));
+            }
+        }
+        var expected = new java.util.HashSet<String>();
+        flatten(plugin.config.toJson(), "", expected);
+        check(seen.equals(expected), "todos os campos da configuração estão editáveis");
+        check(NomadeConfig.fromJson(document).equals(plugin.config), "round-trip dos campos do menu");
+        var radius = form.stream().flatMap(section -> section.fields().stream())
+            .filter(field -> field.path().equals("creatures.radius")).findFirst().orElseThrow();
+        try {
+            radius.write(document, "1.5");
+            throw new AssertionError("raio inteiro aceitou fração");
+        } catch (IllegalArgumentException expectedError) {
+            check(expectedError.getMessage().contains("Raio"), "erro de validação identifica o campo");
+        }
+    }
+
+    private static void flatten(com.google.gson.JsonObject object, String prefix, java.util.Set<String> keys) {
+        object.entrySet().forEach(entry -> {
+            String path = prefix + entry.getKey();
+            if (entry.getValue().isJsonObject()) flatten(entry.getValue().getAsJsonObject(), path + ".", keys);
+            else keys.add(path);
+        });
+    }
+
+    private static void checkLiveConfig(NomadePlugin plugin, Expedition active,
+                                        com.hypixel.hytale.component.Store<com.hypixel.hytale.server.core.universe.world.storage.EntityStore> store)
+        throws Exception {
+        var original = plugin.config;
+        var document = original.toJson();
+        document.getAsJsonObject("beacon").addProperty("route", "STATIONARY");
+        document.getAsJsonObject("blocks").getAsJsonObject("air").addProperty("intervalSeconds", 7);
+        document.getAsJsonObject("progression").addProperty("timeGraceSeconds", 0);
+        document.getAsJsonObject("progression").addProperty("timeUnitSeconds", 1);
+        var next = NomadeConfig.fromJson(document);
+        long revision = active.revision();
+        plugin.applyConfig(original, next);
+        active.tick(0, store, plugin.config);
+        check(active.revision() > revision && active.config == next && active.forecast().stationary(), "rota aplicada ao vivo");
+        near(active.nextBlock(0), 7, "intervalo novo aplicado ao vivo");
+        var point = active.beacon();
+        var player = new Vector3d(point.x(), point.y(), point.z());
+        set(active, "players", List.of(new Expedition.Participant(null, null, player, 0, 0)));
+        check(active.factors(player, false).health() > 1, "pressão nova aplicada ao vivo");
+        check(NomadeConfig.load(plugin.getDataDirectory()).equals(next), "configuração do menu persistida");
+        try {
+            plugin.applyConfig(original, original);
+            throw new AssertionError("edição concorrente obsoleta foi aceita");
+        } catch (IllegalStateException expected) {
+            check(plugin.config == next, "configuração recente preservada");
+        }
+        document.add("worlds", new com.google.gson.JsonArray());
+        plugin.applyConfig(next, NomadeConfig.fromJson(document));
+        active.tick(0, store, plugin.config);
+        check(!active.enabled() && active.players().isEmpty(), "desativação do mundo ao vivo");
     }
 
     private static void checkRoutes(NomadeConfig.Beacon settings) {

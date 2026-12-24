@@ -64,10 +64,18 @@ final class CreatureSystems {
         @Override
         public void onEntityAdded(Ref<EntityStore> ref, AddReason reason, Store<EntityStore> store,
                                   CommandBuffer<EntityStore> buffer) {
-            if (!plugin.config.worlds().contains(store.getExternalData().getWorld().getName())) return;
-            var state = new Stats();
-            state.spawned = reason == AddReason.SPAWN;
-            buffer.addComponent(ref, plugin.stats, state);
+            buffer.run(current -> {
+                if (!ref.isValid() || ref.getStore() != current) return;
+                var existing = current.getComponent(ref, plugin.stats);
+                if (existing != null) {
+                    // Chunk and flock restoration can return an entity with its runtime components.
+                    existing.revision = -1;
+                    existing.spawned = false;
+                    return;
+                }
+                var state = current.ensureAndGetComponent(ref, plugin.stats);
+                state.spawned = reason == AddReason.SPAWN;
+            });
         }
 
         @Override
@@ -90,16 +98,26 @@ final class CreatureSystems {
         public void tick(float dt, int index, ArchetypeChunk<EntityStore> chunk, Store<EntityStore> store,
                          CommandBuffer<EntityStore> buffer) {
             var active = plugin.expedition(store.getExternalData().getWorld());
-            if (active == null) return;
             var state = chunk.getComponent(index, plugin.stats);
             var npc = chunk.getComponent(index, NPCComponent.getComponentType());
             if (npc.getRole() == null || npc.getRoleName() == null) return;
             boolean hunter = HUNTER.equals(npc.getRoleName());
             var ref = chunk.getReferenceTo(index);
             var position = chunk.getComponent(index, TransformComponent.getComponentType()).getPosition();
+            if (active == null || !active.enabled()) {
+                if (state.revision != Long.MIN_VALUE) {
+                    state.revision = Long.MIN_VALUE;
+                    state.factors = Expedition.Factors.BASE;
+                    state.spawned = false;
+                    updateHealth(store, ref, 1);
+                    if (state.brain != null) state.brain.clear(ref, position, buffer);
+                    state.brain = null;
+                }
+                return;
+            }
             if (state.revision != active.revision()) {
                 state.revision = active.revision();
-                state.factors = active.factors(position, hunter);
+                state.factors = hunter && !active.config.hunter().enabled() ? Expedition.Factors.BASE : active.factors(position, hunter);
                 updateHealth(store, ref, state.factors.health());
             }
             boolean extra = store.getComponent(ref, plugin.extra) != null;
@@ -122,7 +140,10 @@ final class CreatureSystems {
                     var origin = new Vector3d(position);
                     String role = npc.getRoleName();
                     double extras = state.factors.spawn() - 1;
-                    buffer.run(current -> spawnExtras(active, current, role, origin, extras));
+                    var settings = active.config;
+                    buffer.run(current -> {
+                        if (plugin.config == settings) spawnExtras(active, current, role, origin, extras);
+                    });
                 }
             }
             if (!hunter && state.factors.cadence() > 1) {
@@ -132,7 +153,10 @@ final class CreatureSystems {
                     for (var timer : timers.getTimers()) timer.tick(extraTime);
                 }
             }
-            if (hunter) {
+            if (hunter && !active.config.hunter().enabled()) {
+                if (state.brain != null) state.brain.clear(ref, position, buffer);
+                state.brain = null;
+            } else if (hunter) {
                 if (state.brain == null) state.brain = new HunterBrain();
                 state.brain.tick(dt, ref, position, active, buffer, state.factors.cadence());
             }
@@ -209,7 +233,7 @@ final class CreatureSystems {
             field.setAccessible(true);
             return field;
         } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("API de NPC incompatível com Nômade 0.1", failure);
+            throw new IllegalStateException("API de NPC incompatível com esta versão do Nômade", failure);
         }
     }
 

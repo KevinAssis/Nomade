@@ -1,6 +1,6 @@
 # Nômade
 
-Mod de sobrevivência para **Hytale 0.8.1**. Siga um marcador móvel enquanto o mundo fica mais difícil. A distância ao marcador pode fortalecer criaturas e transformar blocos próximos. O tempo de jogo e a distância ao spawn também podem fortalecer criaturas, inclusive quando você alcança o marcador.
+Mod de sobrevivência para **Hytale 0.8.3**. Siga um marcador móvel enquanto o mundo fica mais difícil. A distância ao marcador pode fortalecer criaturas e transformar blocos próximos. O tempo de jogo e a distância ao spawn também podem fortalecer criaturas, inclusive quando você alcança o marcador.
 
 ## Instalação
 
@@ -8,9 +8,17 @@ Mod de sobrevivência para **Hytale 0.8.1**. Siga um marcador móvel enquanto o 
 2. Em jogo solo, coloque o JAR em `UserData/Mods` e habilite o Nômade no mundo escolhido. No servidor dedicado, use a pasta `mods`. Remova versões anteriores do JAR da mesma pasta antes de iniciar.
 3. Abra o mapa para localizar o marcador **Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
 
-O mod vem configurado para o mundo de nome interno `default`. O Hytale gera `mods/KevinAssis_Nomade/nomade.json` ao carregar o mod. Essa pasta `mods` é a pasta de dados do servidor, inclusive quando ele roda integrado ao cliente. Use `worlds` para selecionar os mundos da partida e reinicie após editar o arquivo. Consulte o [JSON padrão](src/main/resources/nomade-defaults.json) para ver todas as chaves. Um arquivo parcial herda as chaves ausentes.
+O mod vem configurado para o mundo de nome interno `default`. O Hytale gera `mods/KevinAssis_Nomade/nomade.json` ao carregar o mod. Essa pasta `mods` é a pasta de dados do servidor, inclusive quando ele roda integrado ao cliente. Use `worlds` para selecionar os mundos da partida. Ao editar o JSON fora do jogo, reinicie o servidor para carregar as mudanças. Consulte o [JSON padrão](src/main/resources/nomade-defaults.json) para ver todas as chaves. Um arquivo parcial herda as chaves ausentes.
 
 As conversões alteram o terreno e podem remover o conteúdo de baús. Em um mundo existente, faça uma cópia do save antes de ativar o mod ou use `probability: 0` nas conversões que deseja desligar.
+
+## Configuração durante o jogo
+
+Use **`/nomade`** para abrir o menu. O comando e as ações do menu exigem o grupo de operador do Hytale. No modo solo, o dono do mundo pode ativar a própria permissão com `/op self`.
+
+O menu tem categorias para mundos e HUD, marcador, órbita, criaturas, caçador, blocos e progressão por tempo ou distância. Ele mantém as edições ao mudar de categoria ou página. **Salvar e aplicar** valida e grava todos os campos em `nomade.json`. Os mundos aplicam os novos valores no próximo tick, inclusive os multiplicadores dos NPCs já vivos e a posição do HUD. Conversões de blocos e novas aparições seguem seus intervalos. Um intervalo alterado começa a contar no momento em que a alteração é aplicada.
+
+**Recarregar** descarta o rascunho local e exibe a configuração em uso. Se outro operador salvar durante sua edição, o menu pede que você recarregue antes de tentar salvar novamente.
 
 ## Rotas do marcador
 
@@ -105,7 +113,7 @@ O HUD mostra as chances antes desse desempate, os fatores acumulados das criatur
 
 ## Compilação e teste
 
-Use Java 25 e os arquivos de uma instalação do Hytale 0.8.1.
+Use Java 25 e os arquivos de uma instalação do Hytale 0.8.3.
 
 ```sh
 export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
@@ -113,6 +121,6 @@ export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
 ./scripts/test-local.sh
 ```
 
-O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento do caçador, HP, dano e os comandos do HUD. A renderização do HUD e o comportamento em perseguições completas requerem teste com cliente conectado.
+O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu e aplicação ao vivo. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
 
 Código sob a [licença MIT](LICENSE).

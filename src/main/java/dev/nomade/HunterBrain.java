@@ -97,6 +97,13 @@ final class HunterBrain {
         marked.getStoredPosition(0).set(goal == null ? position : goal);
     }
 
+    void clear(Ref<EntityStore> actor, Vector3dc position, CommandBuffer<EntityStore> buffer) {
+        var marked = MarkedEntitySupport.get(actor, buffer);
+        if (marked == null) return;
+        updateCombat(actor, buffer, marked, null, Double.POSITIVE_INFINITY);
+        marked.getStoredPosition(0).set(position);
+    }
+
     static boolean valid(Ref<EntityStore> ref, ComponentAccessor<EntityStore> accessor) {
         if (ref == null || !ref.isValid() || !PositionCache.IS_VALID_PLAYER.test(ref, accessor)
             || accessor.getComponent(ref, DeathComponent.getComponentType()) != null) return false;

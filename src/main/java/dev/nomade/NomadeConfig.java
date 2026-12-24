@@ -1,6 +1,7 @@
 package dev.nomade;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 
@@ -104,7 +106,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
     enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
     record Hud(boolean enabled, Corner corner, int offsetX, int offsetY, int width) {}
 
-    private static final Gson GSON = new Gson();
+    private static final Gson GSON = new GsonBuilder().serializeNulls().setPrettyPrinting().create();
 
     static NomadeConfig load(Path directory) throws IOException {
         Files.createDirectories(directory);
@@ -116,9 +118,28 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         if (Files.notExists(path)) Files.writeString(path, defaults);
         var merged = JsonParser.parseString(defaults).getAsJsonObject();
         merge(merged, JsonParser.parseString(Files.readString(path)).getAsJsonObject());
-        var result = GSON.fromJson(merged, NomadeConfig.class);
+        return fromJson(merged);
+    }
+
+    JsonObject toJson() {
+        return GSON.toJsonTree(this).getAsJsonObject();
+    }
+
+    static NomadeConfig fromJson(JsonObject json) {
+        var result = GSON.fromJson(json, NomadeConfig.class);
         result.validate();
         return result;
+    }
+
+    void save(Path directory) throws IOException {
+        var temp = Files.createTempFile(directory, "nomade-", ".tmp");
+        try {
+            Files.writeString(temp, GSON.toJson(this) + System.lineSeparator());
+            Files.move(temp, directory.resolve("nomade.json"), StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     private static void merge(JsonObject defaults, JsonObject overrides) {

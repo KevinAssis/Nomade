@@ -29,6 +29,8 @@ final class NomadeHud extends CustomUIHud {
         this.settings = settings;
     }
 
+    boolean matches(NomadeConfig.Hud current) { return settings.equals(current); }
+
     @Override
     protected void build(UICommandBuilder builder) {
         last = List.of();

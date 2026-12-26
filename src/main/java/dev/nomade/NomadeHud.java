@@ -116,7 +116,8 @@ final class NomadeHud extends CustomUIHud {
     }
 
     static String number(NomadeText text, double value) {
-        return text.format(value >= 1e4 ? "%.1e" : "%.2f", value);
+        return value >= 1e3 ? text.format("%.1e", value).replace("e+0", "e").replace("e+", "e")
+            : text.format("%.2f", value);
     }
 
     private void write(List<String> rows) {

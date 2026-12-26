@@ -2,7 +2,7 @@
   "worlds": ["default"],
   "beacon": {
     "route": "STRAIGHT",
-    "speed": 0.10,
+    "speed": 0.01,
     "legSeconds": 150,
     "initialHeading": 0,
     "turnDegrees": 65,
@@ -98,7 +98,7 @@
     }
   },
   "progression": {
-    "timeGraceSeconds": 1800,
+    "timeGraceSeconds": 12000,
     "timeUnitSeconds": 1800,
     "spawnSafeRadius": 256,
     "spawnDistanceUnit": 500,

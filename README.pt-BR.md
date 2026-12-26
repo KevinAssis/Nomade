@@ -10,7 +10,7 @@ Mod de sobrevivência para **Hytale 0.8.3**. Siga um marcador móvel enquanto o 
 2. Em jogo solo, coloque o JAR em `UserData/Mods` e habilite o Nômade no mundo escolhido. No servidor dedicado, use a pasta `mods`. Remova versões anteriores do JAR da mesma pasta antes de iniciar.
 3. Abra o mapa para localizar o marcador **Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
 
-O perfil padrão **Fácil** move o Nômade em linha reta a 0,10 bloco por segundo. O raio seguro de 120 blocos dá cerca de 20 minutos para quem permanece no spawn montar bancadas, colocar baús, reunir suprimentos e se preparar para migrar. A atualização preserva os valores já gravados em cada mundo.
+O perfil padrão **Fácil** move o Nômade em linha reta a 0,01 bloco por segundo. O raio seguro de 120 blocos dá cerca de 3 horas e 20 minutos para quem permanece no spawn montar bancadas, colocar baús, reunir suprimentos e se preparar para migrar. A atualização preserva os valores já gravados em cada mundo.
 
 O mod vem configurado para o mundo de nome interno `default`. O Hytale gera `mods/KevinAssis_Nomade/nomade.json` ao carregar o mod. Essa pasta `mods` é a pasta de dados do servidor, inclusive quando ele roda integrado ao cliente. Use `worlds` para selecionar os mundos da partida. Ao editar o JSON fora do jogo, reinicie o servidor para carregar as mudanças. Consulte o [JSON padrão](src/main/resources/nomade-defaults.json) para ver todas as chaves. Um arquivo parcial herda as chaves ausentes.
 
@@ -46,7 +46,7 @@ Os perfis contêm regras, rotas, equipamento e HUD. O tempo acumulado e a posiç
 | `RANDOM_LEGS` | Rota da primeira versão. A semente do mundo determina o desvio de cada trecho em relação a `initialHeading`, limitado a `turnDegrees`. A velocidade e a duração do trecho são configuráveis. |
 | `STATIONARY` | Mantém o marcador parado. Em um mundo novo, começa no spawn ou em `origin`. |
 
-A duração do trecho é o tempo entre mudanças de direção em zigue-zague ou trechos aleatórios. Multiplique a velocidade pela duração para obter a distância de cada trecho. A 0,10 bloco por segundo, 150 segundos rendem 15 blocos. Em linha reta e parado, a duração do trecho não tem efeito.
+A duração do trecho é o tempo entre mudanças de direção em zigue-zague ou trechos aleatórios. Multiplique a velocidade pela duração para obter a distância de cada trecho. A 0,01 bloco por segundo, 150 segundos rendem 1,5 bloco. Ao fim de cada trecho, o marcador vira na hora e segue na mesma velocidade, sem pausa. A duração do trecho só vale para zigue-zague e rota aleatória.
 
 Os rumos usam graus, com 0° ao norte e 90° a leste. `origin` aceita `{"x": 0, "y": 100, "z": 0}`. Na ausência de um ponto de spawn do mundo, o mod usa a posição do primeiro jogador em aventura.
 
@@ -80,7 +80,7 @@ As três fontes podem atuar juntas. Cada uma tem curvas próprias de **HP máxim
 | Fonte | Configuração | Entrada da curva |
 | --- | --- | --- |
 | Distância do marcador | `creatures`, `hunter`, `beacon.safeRadius`, `beacon.distanceUnit` | Distância horizontal excedente ao raio do marcador, dividida por `distanceUnit`. |
-| Tempo de jogo | `progression.time`, `timeGraceSeconds`, `timeUnitSeconds` | Segundos ativos após a carência, divididos por `timeUnitSeconds`. Por padrão, começa após 20 minutos. |
+| Tempo de jogo | `progression.time`, `timeGraceSeconds`, `timeUnitSeconds` | Segundos ativos após a carência, divididos por `timeUnitSeconds`. No Fácil, começa após 3 horas e 20 minutos de jogo ativo. |
 | Distância do spawn | `progression.fromSpawn`, `spawnSafeRadius`, `spawnDistanceUnit` | Distância horizontal excedente à zona do spawn, dividida por `spawnDistanceUnit`. Por padrão, começa após 256 blocos. Use `progression.spawnOrigin` para definir outro ponto de referência. |
 
 Dentro da zona do marcador, tempo e distância do spawn continuam contando. Para cada NPC, os bônus espaciais dos jogadores próximos se somam. O bônus de tempo é aplicado uma vez por NPC. Dois bônus de ×1,3 na mesma estatística juntos dão ×1,6. Os limites de cada curva são aplicados antes da soma.

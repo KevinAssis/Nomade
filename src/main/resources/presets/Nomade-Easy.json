@@ -1,1 +1,1 @@
-{"beacon":{"speed":0.1,"safeRadius":120}}
+{"beacon":{"speed":0.01,"safeRadius":120},"progression":{"timeGraceSeconds":12000}}

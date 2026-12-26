@@ -10,7 +10,7 @@ Follow a moving beacon in **Hytale 0.8.3**. Straying from it makes nearby creatu
 2. For single-player, place the JAR in `UserData/Mods` and enable Nomad in the world's settings. For a dedicated server, place it in the server's `mods` directory. Remove the previous Nomad JAR before starting.
 3. Enter the world in Adventure mode, open the map, and locate **Nomad**. The HUD shows how far away it is, which way to head, and what happens as you fall behind.
 
-The default Easy settings move Nomad in a straight line at 0.10 blocks per second. The 120-block safe radius gives a player who stays at spawn about 20 minutes to build workbenches and chests, gather supplies, and prepare to move. Existing saves retain the values in their configuration.
+The default Easy settings move Nomad in a straight line at 0.01 blocks per second. The 120-block safe radius gives a player who stays at spawn about 3 hours and 20 minutes to build workbenches and chests, gather supplies, and prepare to move. The Easy time-based difficulty also waits 3 hours and 20 minutes of active play. Existing saves retain the values in their configuration.
 
 Nomad applies by default to the world whose internal name is `default`. The HUD, settings, and map marker support English and Brazilian Portuguese. Players can use the HUD and play without operator permissions.
 
@@ -40,7 +40,7 @@ The server creates `mods/KevinAssis_Nomade/nomade.json`. Missing keys inherit va
 
 A saturating curve grows quickly at first and gradually approaches its ceiling, such as ×2. Set the cap to zero to remove the configured ceiling on an affine, exponential, quadratic, or logarithmic curve. A saturating curve with cap zero approaches ×2 by design.
 
-The time per leg changes how often zigzag and random routes turn. The distance covered before a turn is speed multiplied by leg duration. The straight route only uses speed and heading, and comet speed depends on its period and orbit radii.
+Leg duration applies only to zigzag and random routes. Each turn is immediate, and the beacon continues at the same speed without a pause. The distance covered before a turn is speed multiplied by leg duration. The straight route only uses speed and heading, and comet speed depends on its period and orbit radii.
 
 Hunters arrive individually. Pressure can raise the expected number per round and shorten the round to its configured minimum. The nearby limit supports up to 100 hunters, or unlimited with `-1`. High limits can overload the server. Set it to zero to stop new hunters. Creature and hunter sight have separate curves. Hunters can gain approximate tracking beyond a configurable distance from Nomad, and optional obstacle breaking has its own chance curve. Empty chests follow the common block rules.
 

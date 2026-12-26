@@ -12,22 +12,25 @@ $C.@PageOverlay {
             Anchor: (Top: 65, Left: 26, Height: 20);
             Text: %server.nomade.preview.beacon;
         }
-        $C.@DropdownBox #Beacon {
-            @Anchor = (Top: 90, Left: 26, Width: 212);
+        DropdownBox #Beacon {
+            Anchor: (Top: 90, Left: 26, Width: 212, Height: $C.@DropdownBoxHeight);
+            Style: $C.@DefaultDropdownBoxStyle;
         }
         Label {
             Anchor: (Top: 65, Left: 270, Height: 20);
             Text: %server.nomade.preview.spawn;
         }
-        $C.@DropdownBox #Spawn {
-            @Anchor = (Top: 90, Left: 270, Width: 212);
+        DropdownBox #Spawn {
+            Anchor: (Top: 90, Left: 270, Width: 212, Height: $C.@DropdownBoxHeight);
+            Style: $C.@DefaultDropdownBoxStyle;
         }
         Label {
             Anchor: (Top: 65, Left: 514, Height: 20);
             Text: %server.nomade.preview.elapsed;
         }
-        $C.@DropdownBox #Elapsed {
-            @Anchor = (Top: 90, Left: 514, Width: 212);
+        DropdownBox #Elapsed {
+            Anchor: (Top: 90, Left: 514, Width: 212, Height: $C.@DropdownBoxHeight);
+            Style: $C.@DefaultDropdownBoxStyle;
         }
         Label #PreviewStatus {
             Anchor: (Top: 136, Left: 26, Right: 26, Height: 25);

@@ -6,7 +6,7 @@ Follow a moving beacon through Hytale while creatures grow stronger and the terr
 
 **Description**
 
-Find Nomad on your Adventure map. On the default Easy settings, the beacon moves at 0.10 blocks per second and its safe radius covers spawn for roughly 20 minutes. Use that time to build workbenches and chests and pack supplies before you follow the HUD direction. The farther you stray, the stronger nearby creatures can become and the more likely nearby terrain is to change. Active play time and distance from spawn also affect creature difficulty.
+Find Nomad on your Adventure map. On the default Easy settings, the beacon moves at 0.01 blocks per second and its safe radius covers spawn for roughly 3 hours and 20 minutes. Use that time to build workbenches and chests and pack supplies before you follow the HUD direction. The farther you stray, the stronger nearby creatures can become and the more likely nearby terrain is to change. Active play time and distance from spawn also affect creature difficulty.
 
 The beacon travels in a straight line by default. Operators can switch to a comet orbit, zigzag, random route segments, or a fixed point. Hunters appear one at a time, and higher pressure can shorten the round. Use `/nomad` or `/nomade` as an operator to adjust difficulty and preview how time and distance affect the HUD. Easy, Standard, and Hard JSON profiles can be shared across worlds. The HUD and menus support English and Brazilian Portuguese.
 

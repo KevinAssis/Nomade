@@ -105,7 +105,8 @@ final class LocalSmoke {
         var dummyPlayer = new PlayerRef(null, java.util.UUID.randomUUID(), "NomadeTest", "pt-BR", null, null);
         new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
         check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
-        check(config.beacon().speed() == .10 && config.beacon().safeRadius() == 120, "margem inicial do perfil fácil");
+        check(config.beacon().speed() == .01 && config.beacon().safeRadius() == 120
+            && config.progression().timeGraceSeconds() == 12000, "margem inicial do perfil fácil");
         check(new NomadeConfig.Curve(NomadeConfig.Shape.AFFINE, 1, 0).at(300) == 301, "curva sem teto");
         near(config.hunter().roundSeconds(0), 75, "intervalo inicial");
         var fasterRounds = config.toJson();
@@ -583,7 +584,7 @@ final class LocalSmoke {
             """);
         var archive = plugin.profiles();
         check(archive.names().containsAll(List.of("Nomade-Easy", "Nomade-Standard", "Nomade-Hard"))
-            && archive.load("Nomade-Easy").beacon().speed() == .10, "perfis automáticos");
+            && archive.load("Nomade-Easy").beacon().speed() == .01, "perfis automáticos");
         check(archive.names().contains("Expedição-1") && archive.load("Expedição-1").hud().width() == 421
             && plugin.config == initial, "exportação inclui rascunho sem aplicar ao mundo");
         page.handleDataEvent(null, null, """

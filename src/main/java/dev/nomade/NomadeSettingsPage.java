@@ -55,6 +55,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     }
 
     private final NomadePlugin plugin;
+    private final NomadeText text;
     private NomadeConfig opened;
     private List<SettingsForm.Section> sections;
     private final HashMap<String, String> edits = new HashMap<>();
@@ -70,12 +71,13 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     NomadeSettingsPage(PlayerRef player, NomadePlugin plugin) {
         super(player, CustomPageLifetime.CanDismiss, Action.CODEC);
         this.plugin = plugin;
+        this.text = new NomadeText(player.getLanguage());
         reload();
     }
 
     private void reload() {
         opened = plugin.config;
-        sections = SettingsForm.sections(opened.toJson());
+        sections = SettingsForm.sections(opened.toJson(), text);
         edits.clear();
     }
 
@@ -109,7 +111,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
             commands.set(selector + " #Choice.Visible", select);
             if (select) {
                 commands.set(selector + " #Choice.Entries",
-                    field.choices().stream().map(value -> option(choiceName(value), value)).toList());
+                    field.choices().stream().map(value -> option(text.get("choice." + value), value)).toList());
             }
             commands.set(input(i, field), edits.getOrDefault(field.path(), field.read(document)));
         }
@@ -126,7 +128,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     private void buildProfiles(UICommandBuilder commands, UIEventBuilder events) {
         commands.append(PROFILES);
         var entries = new java.util.ArrayList<DropdownEntryInfo>();
-        entries.add(option("Selecione um perfil", "__none"));
+        entries.add(option(text.get("status.selectProfile"), "__none"));
         for (var name : profiles) entries.add(option(name, name));
         commands.set("#ProfileList.Entries", entries);
         commands.set("#ProfileList.Value", profiles.contains(profileName) ? profileName : "__none");
@@ -183,7 +185,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
             handleProfile(data);
         } else if ("reload".equals(data.action)) {
             reload();
-            status = "Valores atuais recarregados.";
+            status = text.get("status.reloaded");
         } else if (view().equals(data.view) && data.action != null) {
             var fields = visibleFields();
             for (int i = 0; i < fields.size(); i++) {
@@ -230,12 +232,14 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         try {
             plugin.applyConfig(opened, draft());
             reload();
-            status = "Configurações salvas e aplicadas.";
-        } catch (IllegalArgumentException | IllegalStateException invalid) {
-            status = invalid.getMessage();
+            status = text.get("status.saved");
+        } catch (NomadePlugin.StaleSettings stale) {
+            status = text.get("error.stale");
+        } catch (IllegalArgumentException invalid) {
+            status = text.error(invalid);
         } catch (IOException failure) {
             plugin.getLogger().atWarning().withCause(failure).log("Falha ao salvar as configurações do Nômade");
-            status = "Não foi possível gravar nomade.json. As configurações em uso foram preservadas.";
+            status = text.get("error.save");
         }
     }
 
@@ -243,7 +247,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         try {
             profiles = plugin.profiles().names();
         } catch (IOException failure) {
-            profileStatus = "Não foi possível listar os perfis. " + failure.getMessage();
+            profileStatus = text.get("error.list");
         }
     }
 
@@ -256,13 +260,13 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
                 export(pending.name, pending.config, pending.existing);
             } else if ("cancel-overwrite".equals(data.action)) {
                 pendingOverwrite = null;
-                profileStatus = "Substituição cancelada.";
+                profileStatus = text.get("status.cancelled");
             }
             return;
         }
         if (data.profileName != null) {
             if (data.profileName.length() > 64) {
-                profileStatus = "O nome do perfil deve ter até 32 caracteres.";
+                profileStatus = text.get("error.profileName");
                 return;
             }
             profileName = data.profileName.strip();
@@ -277,30 +281,36 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
                     var imported = plugin.profiles().load(profileName);
                     plugin.applyConfig(opened, imported);
                     reload();
-                    status = profileStatus = "Perfil " + profileName + " importado e aplicado neste mundo.";
+                    status = profileStatus = text.get("status.imported", profileName);
                 }
                 case "refresh-profiles" -> {
-                    profileStatus = "Lista atualizada.";
+                    profileStatus = text.get("status.refreshed");
                     refreshProfiles();
                 }
                 case "back" -> viewingProfiles = false;
                 default -> { }
             }
-        } catch (IllegalArgumentException | IllegalStateException | IOException invalid) {
-            profileStatus = invalid.getMessage();
+        } catch (NomadePlugin.StaleSettings stale) {
+            profileStatus = text.get("error.stale");
+        } catch (IllegalArgumentException invalid) {
+            profileStatus = text.error(invalid);
+        } catch (IOException failure) {
+            profileStatus = text.get("error.profileRead");
         }
     }
 
     private void export(String name, NomadeConfig config, NomadeProfiles.Existing confirmed) {
         try {
             var file = plugin.profiles().export(name, config, confirmed);
-            profileStatus = "Perfil exportado: " + file.getFileName();
+            profileStatus = text.get("status.exported", file.getFileName());
             refreshProfiles();
         } catch (NomadeProfiles.AlreadyExists exists) {
             pendingOverwrite = new Overwrite(exists.profile, name, config);
-            profileStatus = "Substituir " + exists.profile.name() + "?";
-        } catch (IllegalArgumentException | IOException invalid) {
-            profileStatus = invalid.getMessage();
+            profileStatus = text.get("status.overwrite", exists.profile.name());
+        } catch (IllegalArgumentException invalid) {
+            profileStatus = text.error(invalid);
+        } catch (IOException failure) {
+            profileStatus = text.get("error.profileWrite");
         }
     }
 
@@ -308,26 +318,4 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         return new DropdownEntryInfo(LocalizableString.fromString(label), value);
     }
 
-    private static String choiceName(String value) {
-        return switch (value) {
-            case "true" -> "Sim";
-            case "false" -> "Não";
-            case "STRAIGHT" -> "Linha reta";
-            case "COMET" -> "Cometa";
-            case "ZIGZAG" -> "Zigue-zague";
-            case "RANDOM_LEGS" -> "Trechos sorteados";
-            case "STATIONARY" -> "Ponto fixo";
-            case "TOP_LEFT" -> "Superior esquerdo";
-            case "TOP_RIGHT" -> "Superior direito";
-            case "BOTTOM_LEFT" -> "Inferior esquerdo";
-            case "BOTTOM_RIGHT" -> "Inferior direito";
-            case "CONSTANT" -> "Constante";
-            case "AFFINE" -> "Afim";
-            case "EXPONENTIAL" -> "Exponencial";
-            case "QUADRATIC" -> "Quadrática";
-            case "LOGARITHMIC" -> "Logarítmica";
-            case "SATURATING" -> "Saturante";
-            default -> value;
-        };
-    }
 }

@@ -1,5 +1,6 @@
 package dev.nomade;
 
+import com.hypixel.hytale.builtin.crafting.component.BenchBlock;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.math.vector.Rotation3f;
@@ -7,6 +8,9 @@ import com.hypixel.hytale.protocol.packets.worldmap.MapMarker;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
 import com.hypixel.hytale.server.core.inventory.InventoryComponent;
+import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.modules.block.BlockModule;
+import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
@@ -124,6 +128,35 @@ final class LocalSmoke {
                 : fluid.getFluid(x, 240, 8) == Fluid.getAssetMap().getAsset(expected), "fluido " + kinds[i]);
         }
 
+        var chestCell = new BlockPressure.Cell(12, 240, 8);
+        var chest = BlockType.getAssetMap().getAsset("Furniture_Crude_Chest_Small");
+        int chestId = BlockType.getAssetMap().getIndex(chest.getId());
+        check(BlockOperations.setBlock(chunks, section, chestCell.x(), chestCell.y(), chestCell.z(),
+            chestId, chest, 0, 0, 0), "colocação de baú para testar preservação");
+        var chestRef = BlockModule.getBlockEntity(world, chestCell.x(), chestCell.y(), chestCell.z());
+        var storage = chunkStore.getComponent(chestRef, ItemContainerBlock.getComponentType()).getItemContainer();
+        storage.addItemStack(new ItemStack("Rock_Stone", 2));
+        check(!storage.isEmpty(), "baú de teste contém itens");
+        for (var kind : kinds) {
+            check(!BlockPressure.convert(world, chestCell, kind), "baú com itens protegido de " + kind);
+        }
+        check(!storage.isEmpty() && chunkStore.getComponent(section, BlockSection.getComponentType())
+            .get(chestCell.x(), chestCell.y(), chestCell.z()) == chestId, "bloco e inventário preservados");
+
+        var benchCell = new BlockPressure.Cell(16, 240, 8);
+        var bench = BlockType.getAssetMap().getAsset("Bench_WorkBench");
+        int benchId = BlockType.getAssetMap().getIndex(bench.getId());
+        check(BlockOperations.setBlock(chunks, section, benchCell.x(), benchCell.y(), benchCell.z(),
+            benchId, bench, 0, 0, 0), "colocação de bancada para testar preservação");
+        var benchRef = BlockModule.getBlockEntity(world, benchCell.x(), benchCell.y(), benchCell.z());
+        var benchState = chunkStore.getComponent(benchRef, BenchBlock.getComponentType());
+        benchState.setUpgradeItems(new ItemStack[] {new ItemStack("Rock_Stone", 2)});
+        for (var kind : kinds) {
+            check(!BlockPressure.convert(world, benchCell, kind), "bancada com materiais protegida de " + kind);
+        }
+        check(benchState.getUpgradeItems()[0].getQuantity() == 2 && chunkStore.getComponent(section, BlockSection.getComponentType())
+            .get(benchCell.x(), benchCell.y(), benchCell.z()) == benchId, "bancada e materiais preservados");
+
         var atOverlap = new BlockPressure.Cell(28, 240, 8);
         var center = new Vector3d(28.5, 240.5, 8.5);
         var steady = new NomadeConfig.Curve(NomadeConfig.Shape.CONSTANT, 0, 1);
@@ -195,7 +228,7 @@ final class LocalSmoke {
                 checkLiveConfig(plugin, active, store);
                 Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, "
                     + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, "
-                    + "perfis JSON globais e importação ao vivo, equipamento do caçador, HP e dano.\n");
+                    + "perfis JSON, traduções, inventários protegidos, equipamento do caçador, HP e dano.\n");
             } catch (Throwable problem) {
                 fail(problem);
             }
@@ -288,7 +321,14 @@ final class LocalSmoke {
 
         var document = plugin.config.toJson();
         var seen = new java.util.HashSet<String>();
-        var form = SettingsForm.sections(document);
+        var portuguese = new NomadeText("pt-BR");
+        var english = new NomadeText("en-US");
+        var form = SettingsForm.sections(document, portuguese);
+        check(form.getFirst().title().equals("Mundos e HUD"), "menu em português");
+        check(SettingsForm.sections(document, english).getFirst().title().equals("Worlds and HUD"), "menu em inglês");
+        check(new NomadeText("fr-FR").get("hud.beacon", "NE · 24 bl").equals("Beacon  NE · 24 bl"),
+            "HUD usa inglês quando não há tradução");
+        check(portuguese.get("hud.hunterWave", 1.5, 24).contains("1,50"), "HUD usa números do idioma do jogador");
         for (var section : form) {
             for (var field : section.fields()) {
                 check(seen.add(field.path()), "campo duplicado " + field.path());
@@ -313,7 +353,7 @@ final class LocalSmoke {
             radius.write(document, "1.5");
             throw new AssertionError("raio inteiro aceitou fração");
         } catch (IllegalArgumentException expectedError) {
-            check(expectedError.getMessage().contains("Raio"), "erro de validação identifica o campo");
+            check(portuguese.error(expectedError).contains("Raio"), "erro de validação identifica o campo");
         }
     }
 

@@ -6,7 +6,7 @@ $C.@PageOverlay {
         Anchor: (Width: 660, Height: 340);
         Label {
             Anchor: (Top: 24, Left: 26, Height: 32);
-            Text: "Perfis do Nômade";
+            Text: %server.nomade.ui.profilesTitle;
             Style: (FontSize: 24, TextColor: #F5D998, RenderBold: true);
         }
         Label #Folder {
@@ -20,12 +20,12 @@ $C.@PageOverlay {
             }
             $C.@TextField #ProfileName {
                 Anchor: (Left: 0, Top: 50, Width: 330, Height: 32);
-                PlaceholderText: "Nome do perfil";
+                PlaceholderText: %server.nomade.ui.profileName;
                 MaxLength: 32;
             }
             $C.@SmallSecondaryTextButton #RefreshProfiles {
-                @Anchor = (Top: 0, Left: 348, Width: 138);
-                @Text = "Atualizar lista";
+                @Anchor = (Top: 0, Left: 348, Width: 170);
+                @Text = %server.nomade.ui.refresh;
             }
         }
         Label #ProfileStatus {
@@ -37,15 +37,15 @@ $C.@PageOverlay {
             LayoutMode: Left;
             $C.@SmallSecondaryTextButton #Export {
                 @Anchor = (Width: 140);
-                @Text = "Exportar JSON";
+                @Text = %server.nomade.ui.export;
             }
             $C.@SmallSecondaryTextButton #Import {
-                @Anchor = (Width: 152, Left: 8);
-                @Text = "Importar e aplicar";
+                @Anchor = (Width: 184, Left: 8);
+                @Text = %server.nomade.ui.import;
             }
             $C.@SmallTertiaryTextButton #Back {
                 @Anchor = (Width: 95, Left: 8);
-                @Text = "Voltar";
+                @Text = %server.nomade.ui.back;
             }
         }
         Group #ConfirmActions {
@@ -53,12 +53,12 @@ $C.@PageOverlay {
             LayoutMode: Left;
             Visible: false;
             $C.@SmallSecondaryTextButton #ConfirmOverwrite {
-                @Anchor = (Width: 148);
-                @Text = "Substituir JSON";
+                @Anchor = (Width: 176);
+                @Text = %server.nomade.ui.overwrite;
             }
             $C.@SmallTertiaryTextButton #CancelOverwrite {
                 @Anchor = (Width: 112, Left: 8);
-                @Text = "Cancelar";
+                @Text = %server.nomade.ui.cancel;
             }
         }
     }

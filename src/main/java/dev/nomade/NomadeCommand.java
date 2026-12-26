@@ -17,8 +17,9 @@ final class NomadeCommand extends AbstractPlayerCommand {
     private final NomadePlugin plugin;
 
     NomadeCommand(NomadePlugin plugin) {
-        super("nomade", "Abre as configurações do Nômade para operadores");
+        super("nomade", "server.nomade.command.description");
         this.plugin = plugin;
+        addAliases("nomad");
         requireNoPermission();
     }
 
@@ -29,7 +30,7 @@ final class NomadeCommand extends AbstractPlayerCommand {
     @Override
     protected void execute(CommandContext context, Store<EntityStore> store, Ref<EntityStore> ref, PlayerRef user, World world) {
         if (!isOperator(user.getUuid())) {
-            context.sendMessage(Message.raw("Apenas operadores podem abrir as configurações do Nômade."));
+            context.sendMessage(Message.translation("server.nomade.command.denied"));
             return;
         }
         var player = store.getComponent(ref, Player.getComponentType());

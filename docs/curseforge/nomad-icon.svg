@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Amber compass needle above a mountain trail">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#11192e"/>
+      <stop offset="1" stop-color="#24525c"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff3b1"/>
+      <stop offset="1" stop-color="#ed9842"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h512v512H0z"/>
+  <path fill="#29445b" d="M0 350l127-135 50 64 70-111 103 144 53-57 109 108v149H0z"/>
+  <path fill="#182737" d="M0 427l123-103 86 56 85-69 100 68 118-72v205H0z"/>
+  <path fill="#111d2d" d="M0 477l144-53 144 26 111-47 113 34v75H0z"/>
+  <path fill="#d28b4e" d="M232 512h69l47-46-76-28 39-37-61 36 58 30z"/>
+  <circle cx="256" cy="221" r="132" fill="#19283a" stroke="#d79e63" stroke-width="9"/>
+  <circle cx="256" cy="221" r="109" fill="none" stroke="#796154" stroke-width="2"/>
+  <path d="M256 96v19m0 212v19M131 221h19m212 0h19" fill="none" stroke="#d79e63" stroke-width="6"/>
+  <path fill="url(#light)" d="M338 141l-47 116-116 46 46-116z"/>
+  <path fill="#8f4d3c" d="M175 303l81-82 35 36z"/>
+  <circle cx="256" cy="221" r="12" fill="#fff2c1" stroke="#2e2c43" stroke-width="6"/>
+</svg>

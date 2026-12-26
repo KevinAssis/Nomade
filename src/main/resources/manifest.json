@@ -1,8 +1,8 @@
 {
   "Group": "KevinAssis",
   "Name": "Nomade",
-  "Version": "0.5.0",
-  "Description": "Nômade: siga o marcador e sobreviva em movimento.",
+  "Version": "0.6.0",
+  "Description": "Follow a moving beacon and survive as creatures grow stronger and terrain changes.",
   "Authors": [{"Name": "KevinAssis"}],
   "IncludesAssetPack": true,
   "Dependencies": {"Hytale:AssetModule": "*", "Hytale:NPC": "*"},

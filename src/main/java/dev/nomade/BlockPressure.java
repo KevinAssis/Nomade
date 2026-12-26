@@ -1,14 +1,21 @@
 package dev.nomade;
 
+import com.hypixel.hytale.builtin.crafting.component.BenchBlock;
+import com.hypixel.hytale.builtin.crafting.component.ProcessingBenchBlock;
+import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.server.core.asset.type.blockhitbox.BlockBoundingBoxes;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.FluidSection;
+import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -122,6 +129,7 @@ final class BlockPressure {
         if (section == null || !section.isValid()) return false;
         var blocks = store.getComponent(section, BlockSection.getComponentType());
         if (blocks == null || blocks.getFiller(block.x, block.y, block.z) != 0) return false;
+        if (!canConvert(world, block, section, blocks.get(block.x, block.y, block.z))) return false;
         Fluid fluid = switch (kind) {
             case AIR -> Fluid.EMPTY;
             case WATER -> Fluid.getAssetMap().getAsset("Water_Source");
@@ -136,6 +144,29 @@ final class BlockPressure {
             store.getComponent(section, ChunkSection.getComponentType()).markNeedsSaving();
         }
         return true;
+    }
+
+    private static boolean canConvert(World world, Cell block, Ref<ChunkStore> section, int blockId) {
+        var type = BlockType.getAssetMap().getAsset(blockId);
+        if (type == null || type.getMaterial() != BlockMaterial.Solid) return false;
+        var store = world.getChunkStore().getStore();
+        var components = store.getComponent(section, BlockComponentSection.getComponentType());
+        int index = ChunkUtil.indexBlock(block.x, block.y, block.z);
+        var ref = components == null ? null : components.getBlockReference(index);
+        if (ref == null || !ref.isValid()) {
+            return type.getBlockEntity() == null && (components == null || !components.hasBlockComponents(index));
+        }
+        var container = store.getComponent(ref, ItemContainerBlock.getComponentType());
+        if (container != null && (container.getItemContainer() == null || !container.getItemContainer().isEmpty())) return false;
+        var bench = store.getComponent(ref, BenchBlock.getComponentType());
+        if (bench != null && ((bench.getUpgradeItems() != null && bench.getUpgradeItems().length > 0)
+            || !bench.getWindows().isEmpty())) return false;
+        var processing = store.getComponent(ref, ProcessingBenchBlock.getComponentType());
+        if (processing != null && (processing.isActive() || processing.getItemContainer() == null
+            || !processing.getItemContainer().isEmpty())) return false;
+
+        // Other block entities may hold items through components the mod cannot inspect.
+        return container != null || bench != null;
     }
 
     private static BlockType typeAt(World world, Cell cell) {

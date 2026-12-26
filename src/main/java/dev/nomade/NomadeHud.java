@@ -13,13 +13,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 final class NomadeHud extends CustomUIHud {
     static final String KEY = "dev.nomade.hud";
-    private static final String[] CARDINAL = {"N", "NE", "L", "SE", "S", "SO", "O", "NO"};
-    private static final String[] RELATIVE = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+    private static final String[] CARDINAL = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    private static final String[] RELATIVE = {
+        "ahead", "aheadRight", "right", "behindRight", "behind", "behindLeft", "left", "aheadLeft"
+    };
     private static final String LAYOUT = layout();
     private final NomadeConfig.Hud settings;
     private List<String> last = List.of();
@@ -62,40 +63,44 @@ final class NomadeHud extends CustomUIHud {
         double distance = Math.hypot(dx, dz);
         double angle = Math.atan2(dx, -dz);
         var rotation = store.getComponent(player.getReference(), HeadRotation.getComponentType());
-        String bearing = distance < 1 ? "Você chegou"
-            : (rotation == null ? "" : RELATIVE[sector(angle + rotation.getRotation().yaw())] + " ")
-                + CARDINAL[sector(angle)] + " - " + Math.round(distance) + " bl";
+        var text = new NomadeText(player.getLanguage());
+        String cardinal = text.get("hud." + CARDINAL[sector(angle)]);
+        String relative = rotation == null ? ""
+            : text.get("hud.relative." + RELATIVE[sector(angle + rotation.getRotation().yaw())]) + " · ";
+        String bearing = distance < 1 ? text.get("hud.arrived")
+            : text.get("hud.distance", relative + cardinal, Math.round(distance));
         var ordinary = expedition.factors(viewer.position(), false);
         var hunter = expedition.factors(viewer.position(), true);
         var odds = BlockPressure.at(expedition.config.blocks(), expedition.players(), BlockPressure.Cell.at(viewer.position()));
         var state = expedition.config.hunter();
         double expected = expedition.hunterExpected(viewer.position());
         var forecast = expedition.forecast();
-        String direction = CARDINAL[sector(Math.toRadians(forecast.heading()))];
-        String course = forecast.stationary() ? "Marcador parado"
-            : forecast.inSeconds() == 0 ? "Rumo constante  " + direction
-                : "Próximo rumo  " + direction + " em " + seconds(forecast.inSeconds());
-        var rows = List.of("Ponto atual  " + bearing, course,
-            "Tempo  " + duration(expedition.activeSeconds()) + "  -  Distância do spawn  " + Math.round(viewer.spawnDistance()) + " bl",
-            "Criaturas  " + factors(ordinary),
-            "Aparições naturais  ×" + number(ordinary.spawn()),
-            state.enabled() ? "Caçador  " + factors(hunter) : "Caçador desativado",
-            state.enabled() ? "Caçadores  " + number(expected) + " por rodada - em " + seconds(expedition.nextHunter()) : "",
-            blockLine("Ar", 0, expedition, odds), blockLine("Água", 1, expedition, odds), blockLine("Lava", 2, expedition, odds));
+        String direction = text.get("hud." + CARDINAL[sector(Math.toRadians(forecast.heading()))]);
+        String course = forecast.stationary() ? text.get("hud.stationary")
+            : forecast.inSeconds() == 0 ? text.get("hud.constant", direction)
+                : text.get("hud.next", direction, seconds(forecast.inSeconds()));
+        var rows = List.of(text.get("hud.beacon", bearing), course,
+            text.get("hud.timeSpawn", duration(text, expedition.activeSeconds()), Math.round(viewer.spawnDistance())),
+            text.get("hud.creatures", factors(text, ordinary)),
+            text.get("hud.spawn", ordinary.spawn()),
+            state.enabled() ? text.get("hud.hunter", factors(text, hunter)) : text.get("hud.hunterOff"),
+            state.enabled() ? text.get("hud.hunterWave", expected, seconds(expedition.nextHunter())) : "",
+            blockLine(text, "air", 0, expedition, odds), blockLine(text, "water", 1, expedition, odds),
+            blockLine(text, "lava", 2, expedition, odds));
         ((NomadeHud) hud).write(rows);
     }
 
-    private static String factors(Expedition.Factors value) {
-        return "HP ×" + number(value.health()) + "  Dano ×" + number(value.damage()) + "  Cad ×" + number(value.cadence())
-            + "  And ×" + number(value.walk()) + "  Cor ×" + number(value.run());
+    private static String factors(NomadeText text, Expedition.Factors value) {
+        return text.get("hud.factors", value.health(), value.damage(), value.cadence(), value.walk(), value.run());
     }
 
-    private static String blockLine(String name, int index, Expedition expedition, double[] odds) {
-        if (expedition.config.blocks().conversions().get(index).probability() == 0) return name + " desativado";
-        return name + " em " + seconds(expedition.nextBlock(index))
-            + "  -  bloco " + percent(odds[BlockPressure.index(index, BlockPressure.Target.COMMON)])
-            + "  baú " + percent(odds[BlockPressure.index(index, BlockPressure.Target.CHEST)])
-            + "  bancada " + percent(odds[BlockPressure.index(index, BlockPressure.Target.BENCH)]);
+    private static String blockLine(NomadeText text, String block, int index, Expedition expedition, double[] odds) {
+        String name = text.get("field." + block);
+        if (expedition.config.blocks().conversions().get(index).probability() == 0) return text.get("hud.conversionOff", name);
+        return text.get("hud.conversion", name, seconds(expedition.nextBlock(index)),
+            odds[BlockPressure.index(index, BlockPressure.Target.COMMON)] * 100,
+            odds[BlockPressure.index(index, BlockPressure.Target.CHEST)] * 100,
+            odds[BlockPressure.index(index, BlockPressure.Target.BENCH)] * 100);
     }
 
     private void write(List<String> rows) {
@@ -108,14 +113,12 @@ final class NomadeHud extends CustomUIHud {
         last = rows;
     }
 
-    private static String duration(double elapsed) {
+    private static String duration(NomadeText text, double elapsed) {
         long minutes = (long) (elapsed / 60);
-        return minutes < 60 ? minutes + " min" : minutes / 60 + " h " + minutes % 60 + " min";
+        return minutes < 60 ? text.get("hud.min", minutes) : text.get("hud.hourMin", minutes / 60, minutes % 60);
     }
 
-    private static String seconds(double seconds) { return (int) Math.ceil(seconds) + " s"; }
-    private static String number(double value) { return String.format(Locale.ROOT, "%.2f", value); }
-    private static String percent(double value) { return String.format(Locale.ROOT, "%.2f%%", value * 100); }
+    private static int seconds(double seconds) { return (int) Math.ceil(seconds); }
     private static int sector(double radians) { return Math.floorMod((int) Math.round(radians / (Math.PI / 4)), 8); }
 
     private static String layout() {

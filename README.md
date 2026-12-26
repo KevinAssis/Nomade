@@ -1,164 +1,54 @@
-# Nômade
+# Nomad (Nômade)
 
-Mod de sobrevivência para **Hytale 0.8.3**. Siga um marcador móvel enquanto o mundo fica mais difícil. A distância ao marcador pode fortalecer criaturas e transformar blocos próximos. O tempo de jogo e a distância ao spawn também podem fortalecer criaturas, inclusive quando você alcança o marcador.
+[Leia em português](README.pt-BR.md)
 
-## Instalação
+Follow a moving beacon in **Hytale 0.8.3**. Straying from it makes nearby creatures stronger and can turn solid blocks into air, water, or lava. Active play time and distance from world spawn can also make creatures stronger, even close to the beacon.
 
-1. Baixe o JAR em [Releases](https://github.com/KevinAssis/Nomade/releases/latest).
-2. Em jogo solo, coloque o JAR em `UserData/Mods` e habilite o Nômade no mundo escolhido. No servidor dedicado, use a pasta `mods`. Remova versões anteriores do JAR da mesma pasta antes de iniciar.
-3. Abra o mapa para localizar o marcador **Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
+## Install and play
 
-O mod vem configurado para o mundo de nome interno `default`. O Hytale gera `mods/KevinAssis_Nomade/nomade.json` ao carregar o mod. Essa pasta `mods` é a pasta de dados do servidor, inclusive quando ele roda integrado ao cliente. Use `worlds` para selecionar os mundos da partida. Ao editar o JSON fora do jogo, reinicie o servidor para carregar as mudanças. Consulte o [JSON padrão](src/main/resources/nomade-defaults.json) para ver todas as chaves. Um arquivo parcial herda as chaves ausentes.
+1. Download the JAR from [GitHub Releases](https://github.com/KevinAssis/Nomade/releases/latest).
+2. For single-player, place the JAR in `UserData/Mods` and enable Nomad in the world's settings. For a dedicated server, place it in the server's `mods` directory. Remove the previous Nomad JAR before starting.
+3. Enter the world in Adventure mode, open the map, and locate **Nomad Beacon**. The HUD shows how far away it is, which way to head, and what happens as you fall behind.
 
-As conversões alteram o terreno e podem remover o conteúdo de baús. Em um mundo existente, faça uma cópia do save antes de ativar o mod ou use `probability: 0` nas conversões que deseja desligar.
+Nomad applies by default to the world whose internal name is `default`. The HUD, settings, and map marker support English and Brazilian Portuguese. Players can use the HUD and play without operator permissions.
 
-## Configuração durante o jogo
+**Back up existing saves before enabling or updating Nomad.** Conversions permanently change terrain and player-built blocks, including eligible empty chests and workbenches. Nomad skips stocked chests, benches in use or holding materials, and other block entities whose contents it cannot inspect. Set the conversion's `probability` to `0` to disable it.
 
-Use **`/nomade`** para abrir o menu. O comando e as ações do menu exigem o grupo de operador do Hytale. No modo solo, o dono do mundo pode ativar a própria permissão com `/op self`.
+## Commands and configuration
 
-O menu tem categorias para mundos e HUD, marcador, órbita, criaturas, caçador, blocos e progressão por tempo ou distância. Ele mantém as edições ao mudar de categoria ou página. **Salvar e aplicar** valida e grava todos os campos em `nomade.json`. Os mundos aplicam os novos valores no próximo tick, inclusive os multiplicadores dos NPCs já vivos e a posição do HUD. Conversões de blocos e novas aparições seguem seus intervalos. Um intervalo alterado começa a contar no momento em que a alteração é aplicada.
-
-**Recarregar** descarta o rascunho local e exibe a configuração em uso. Se outro operador salvar durante sua edição, o menu pede que você recarregue antes de tentar salvar novamente.
-
-## Perfis JSON entre mundos
-
-No menu `/nomade`, abra **Perfis JSON**. Em jogo solo, os perfis ficam em **`UserData/NomadeProfiles`**, uma pasta da instalação compartilhada por todos os saves. Em servidor dedicado, ficam em `mods/KevinAssis_Nomade/profiles`.
-
-- **Exportar JSON** grava os valores mostrados no menu e as alterações ainda em rascunho em `<nome>.json`. A configuração ativa do mundo fica como estava. Para substituir um perfil com o mesmo nome, confirme em **Substituir JSON**.
-- **Importar e aplicar** carrega o perfil escolhido e grava suas configurações no mundo aberto. Os efeitos passam a usar os novos valores no próximo tick.
-- Para mover um perfil entre instalações, copie o JSON para a pasta de perfis da outra instalação e use **Atualizar lista**. Você também pode substituir o arquivo na pasta compartilhada e importá-lo novamente. Um `nomade.json` existente pode ser copiado para essa pasta com o nome desejado.
-
-Os perfis contêm regras, rotas, equipamento e HUD. O tempo acumulado e a posição do marcador são dados do mundo. A rota importada pode reposicionar o marcador pelas regras de troca de rota. Use nomes de até 32 caracteres com letras, números, hífen ou sublinhado.
-
-## Rotas do marcador
-
-| `beacon.route` | Movimento e controles |
-| --- | --- |
-| `STRAIGHT` | É o padrão. Segue em linha reta desde o spawn a `speed` blocos por segundo, no rumo `initialHeading`. Com `origin` fora do spawn, segue no sentido que se afasta do spawn pela própria linha entre os dois pontos. |
-| `COMET` | Faz curvas contínuas em torno do spawn. Começa a `periapsis` blocos dele e percorre uma volta em `periodSeconds`. Ao longo do tempo, as aproximações e os trechos mais distantes se afastam do centro, que pode ser definido em `origin`. |
-| `ZIGZAG` | Alterna os rumos `initialHeading ± turnDegrees` a cada `legSeconds`. Usa `speed`. |
-| `RANDOM_LEGS` | Rota da primeira versão. A semente do mundo determina o desvio de cada trecho em relação a `initialHeading`, limitado a `turnDegrees`. A velocidade e a duração do trecho são configuráveis. |
-| `STATIONARY` | Mantém o marcador parado. Em um mundo novo, começa no spawn ou em `origin`. |
-
-Os rumos usam graus, com 0° ao norte e 90° a leste. `origin` aceita `{"x": 0, "y": 100, "z": 0}`. Na ausência de um ponto de spawn do mundo, o mod usa a posição do primeiro jogador em aventura.
-
-Em modo cometa, `apoapsis` é a distância máxima inicial da órbita, `growthPerOrbit` determina o ritmo de expansão, `maxApoapsis` limita o afastamento e `periapsisGrowthFraction` define quanto desse crescimento também desloca a passagem mais próxima. Com o valor padrão positivo, o marcador passa cada vez menos tempo perto do spawn. A velocidade varia ao longo da volta e é controlada indiretamente pela duração e pelos raios. `previewSeconds` define o intervalo da previsão de rumo no HUD.
-
-### Exemplo de órbita
-
-```json
-{
-  "beacon": {
-    "route": "COMET",
-    "initialHeading": 45,
-    "orbit": {
-      "periodSeconds": 1500,
-      "periapsis": 16,
-      "apoapsis": 250,
-      "growthPerOrbit": 100,
-      "maxApoapsis": 1600,
-      "periapsisGrowthFraction": 0.45
-    }
-  }
-}
-```
-
-O tempo e a posição são gravados no `Nomade-beacon.json` de cada mundo. O relógio avança quando o mundo está rodando com pelo menos um jogador vivo em modo aventura. Uma gravação antiga mantém o ponto e começa a medir tempo a partir da atualização. Mudar para `COMET` recalcula a posição na órbita com o tempo já acumulado. Para reiniciar simultaneamente a rota e a idade do mundo, guarde o arquivo de estado em outro lugar com o jogo fechado.
-
-## Dificuldade das criaturas
-
-As três fontes podem atuar juntas. Cada uma tem curvas próprias de **HP máximo, dano, cadência, caminhada, corrida e surgimento** para criaturas comuns e para o caçador.
-
-| Fonte | Configuração | Entrada da curva |
+| Command | Who can use it | Action |
 | --- | --- | --- |
-| Distância do marcador | `creatures`, `hunter`, `beacon.safeRadius`, `beacon.distanceUnit` | Distância horizontal excedente ao raio do marcador, dividida por `distanceUnit`. |
-| Tempo de jogo | `progression.time`, `timeGraceSeconds`, `timeUnitSeconds` | Segundos ativos após a carência, divididos por `timeUnitSeconds`. Por padrão, começa após 20 minutos. |
-| Distância do spawn | `progression.fromSpawn`, `spawnSafeRadius`, `spawnDistanceUnit` | Distância horizontal excedente à zona do spawn, dividida por `spawnDistanceUnit`. Por padrão, começa após 256 blocos. Use `progression.spawnOrigin` para definir outro ponto de referência. |
+| `/nomade` or `/nomad` | Hytale operators (`hytale:Admin`) | Open Nomad settings |
+| `/op self` | Single-player world owner | Grant yourself operator access using Hytale's built-in command |
 
-Dentro da zona do marcador, tempo e distância do spawn continuam contando. Para cada NPC, os bônus espaciais dos jogadores próximos se somam. O bônus de tempo é aplicado uma vez por NPC. Dois bônus de ×1,3 na mesma estatística juntos dão ×1,6. Os limites de cada curva são aplicados antes da soma.
+Use **Save and apply** to validate and apply your changes while the world runs. If another operator saves first, reload the menu before saving. **JSON Profiles** exports settings and drafts or imports a profile into the current world. Profiles live in `UserData/NomadeProfiles` for single-player and `mods/KevinAssis_Nomade/profiles` on a dedicated server. They carry settings between worlds. Active time and beacon progress belong to each world.
 
-Desative uma fonte inteira com `enabled: false` em `progression.time` ou `progression.fromSpawn`. Para neutralizar uma estatística específica, use `CONSTANT`. O exemplo abaixo deixa criaturas comuns ganharem 20% de HP por unidade de tempo após meia hora de jogo, até que o multiplicador dessa fonte alcance ×2. As chaves ausentes continuam com os valores padrão.
+The server creates `mods/KevinAssis_Nomade/nomade.json`. Missing keys inherit values from the [default configuration](src/main/resources/nomade-defaults.json). Restart the server after making manual changes. The per-world `Nomade-beacon.json` stores the active clock and beacon position. Keep both files when updating.
 
-```json
-{
-  "progression": {
-    "timeGraceSeconds": 1800,
-    "timeUnitSeconds": 1800,
-    "time": {
-      "creatures": {
-        "health": { "type": "AFFINE", "rate": 0.2, "cap": 2 }
-      }
-    },
-    "fromSpawn": { "enabled": false }
-  }
-}
-```
-
-### Curvas
-
-Seja `x` a entrada da curva e `r` o `rate`. Todas as curvas começam em ×1 e têm limite `cap`.
-
-| `type` | Fórmula antes do limite |
+| Setting | What it controls |
 | --- | --- |
-| `CONSTANT` | `1` |
-| `AFFINE` | `1 + r*x` |
-| `EXPONENTIAL` | `exp(r*x)` |
-| `QUADRATIC` | `1 + (r*x)^2` |
-| `LOGARITHMIC` | `1 + ln(1 + r*x)` |
-| `SATURATING` | `1 + (cap-1)*(1 - exp(-r*x))` |
+| `worlds` | Internal names of the worlds in which the mod runs |
+| `beacon` | Safe radius, distance scaling, and movement. Routes include straight, comet, zigzag, random legs, and stationary |
+| `creatures`, `hunter` | Creature stats, spawn rates, and the Nomad Hunter's appearances and equipment |
+| `progression` | Additional difficulty based on active time and distance from spawn |
+| `blocks` | Conversion radius, intervals, and chances for air, water, and lava |
+| `hud` | Visibility, corner, margins, and width |
 
-A curva afim dá um aumento previsível. A saturante é adequada para cadência e começa a suavizar ainda antes do limite. Exponencial e quadrática tornam as distâncias maiores mais exigentes.
+See the [Portuguese configuration reference](README.pt-BR.md) for curve formulas, equipment tiers, and JSON examples.
 
-### Criaturas e caçador
+## Build and test
 
-- Os NPCs são atualizados no primeiro tick e a cada 250 ms enquanto carregados. A proporção de HP atual é preservada. O multiplicador de surgimento nativo gera tentativas extras perto de NPCs surgidos pelo jogo, com limites por evento e por região.
-- A cadência acelera temporizadores do papel do NPC e a pausa de ataque. As velocidades de caminhada e corrida são escolhidas pela intensidade do deslocamento solicitado pela IA terrestre. O efeito depende de quais temporizadores e movimentos o papel usa.
-- O caçador do Nômade deriva do [PvPArena](https://github.com/KevinAssis/PvPArena). Pode alternar entre arco e corpo a corpo, usar guardas e procurar a última posição vista do alvo. Sua configuração controla o intervalo de aparições, o número médio inicial por jogador exposto e o limite local. O JAR já inclui o papel do caçador. Após 30 segundos sem jogadores próximos em aventura, caçadores e NPCs extras começam a desaparecer.
-
-### Equipamento do caçador
-
-No `/nomade`, use as categorias **Equipamento - chances** e **Equipamento - [materiais]**. As mesmas opções ficam em `hunter.equipment` no JSON. O kit é sorteado na aparição. Caçadores já presentes conservam os itens que receberam.
-
-- As adagas podem substituir a espada. As chances de arco, escudo, elmo, peitoral, luvas e grevas são independentes. Cada uma usa `base × curva(pressão)`, com limite de 100%. Base zero desativa a opção. As peças de armadura sorteadas usam um único nível de material por caçador.
-- Há oito níveis, de rústico, cobre, bronze e ferro a tório, cobalto, adamantita e mithril. Cada nível tem pressão mínima, curva e pesos separados para espada, adagas, arco, escudo e armadura. Peso zero exclui essa combinação. Rústico só tem armas. Bronze tem armas e armadura. A espada tem pelo menos um nível disponível desde o início.
-- A pressão soma distância excedente ao marcador, tempo ativo após a carência e distância excedente ao spawn. Usa as mesmas unidades da configuração de dificuldade, com pesos próprios em `beaconWeight`, `timeWeight` e `spawnDistanceWeight`. Uma fonte de progressão desativada contribui com zero. Cada nível entra no sorteio quando atinge `minimumPressure`. Depois disso, seu peso efetivo é o peso base multiplicado pela curva do nível, aplicada à pressão que exceder esse mínimo.
-- O material da arma aplica `damageMultiplier` sobre o dano do caçador, junto com as curvas normais de dano. O ataque corpo a corpo usa o material da espada ou das adagas. O projétil usa o material do arco. A armadura usa a proteção do item nativo do Hytale.
-
-Por exemplo, para liberar adamantita a partir da pressão 3 e torná-la mais comum para espadas e armaduras, inclua as chaves a seguir. Os demais pesos e as chances de equipar peças são herdados do [JSON padrão](src/main/resources/nomade-defaults.json).
-
-```json
-{
-  "hunter": {
-    "equipment": {
-      "tiers": {
-        "ADAMANTITE": {
-          "minimumPressure": 3,
-          "swordWeight": 0.6,
-          "armorWeight": 0.8,
-          "curve": { "type": "AFFINE", "rate": 0.5, "cap": 5 }
-        }
-      }
-    }
-  }
-}
-```
-
-## Blocos e HUD
-
-Ar, água e lava têm intervalos, probabilidades e curvas separados em `blocks`. Essas probabilidades dependem apenas da distância ao marcador. A probabilidade de cada conversão soma as contribuições de todos os jogadores cujo raio alcança o bloco, até 100%. Baús e bancadas têm vieses separados, que podem crescer com a distância. Quando mais de uma conversão é sorteada no mesmo tick, o jogo escolhe uniformemente entre as conversões sorteadas. A transformação afeta blocos sólidos já carregados e usa a célula principal de blocos com várias células.
-
-O HUD mostra as chances antes desse desempate, os fatores acumulados das criaturas e do caçador, as aparições esperadas e os temporizadores. Em `hud`, escolha um dos quatro cantos e personalize margens e largura.
-
-## Compilação e teste
-
-Use Java 25 e os arquivos de uma instalação do Hytale 0.8.3.
+Use Java 25 and the server JAR from Hytale 0.8.3.
 
 ```sh
-export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
+export HYTALE_SERVER_JAR=/path/to/Server/HytaleServer.jar
+./gradlew compileJava
 ./gradlew build
 ./scripts/test-local.sh
 ```
 
-O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu, aplicação ao vivo e exportação, substituição e importação de perfis compartilhados. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
+The JAR is in `build/libs/`. The smoke script instruments a temporary copy of the plugin and starts an isolated server on `127.0.0.1:5579`. Set `NOMADE_TEST_PORT` to choose another port and `HYTALE_ASSETS` to select a specific `Assets.zip`.
 
-Código sob a [licença MIT](LICENSE).
+Nomad is licensed under the [MIT License](LICENSE). Its hunter derives from [PvPArena](https://github.com/KevinAssis/PvPArena). The Gradle Wrapper is distributed under its [Apache 2.0 license](gradle/wrapper/LICENSE.txt). The build uses the installed Hytale server API and references assets from the game.
+
+Report issues on [GitHub](https://github.com/KevinAssis/Nomade/issues).

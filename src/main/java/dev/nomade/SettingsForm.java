@@ -10,7 +10,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 final class SettingsForm {
@@ -64,93 +63,58 @@ final class SettingsForm {
             }
         }
 
-        private IllegalArgumentException invalid() { return new IllegalArgumentException(label + " tem um valor inválido."); }
+        private IllegalArgumentException invalid() { return new NomadeText.Invalid("error.invalidField", label); }
     }
 
     private static final List<String> BOOLEAN = List.of("true", "false");
     private static final List<String> INTEGER_FIELDS = List.of("radius", "maxExtrasPerSpawn", "maxExtrasNearby", "maxNearby",
         "offsetX", "offsetY", "width");
-    private static final Map<String, String> LABEL = Map.ofEntries(
-        Map.entry("worlds", "Mundos ativos"), Map.entry("route", "Rota"), Map.entry("origin", "Origem do marcador"),
-        Map.entry("speed", "Velocidade (blocos/s)"), Map.entry("legSeconds", "Duração do trecho (s)"),
-        Map.entry("initialHeading", "Rumo inicial (graus)"), Map.entry("turnDegrees", "Desvio do rumo (graus)"),
-        Map.entry("safeRadius", "Raio seguro"), Map.entry("distanceUnit", "Unidade de distância (blocos)"),
-        Map.entry("periodSeconds", "Duração da volta (s)"), Map.entry("periapsis", "Raio mínimo inicial"),
-        Map.entry("apoapsis", "Raio máximo inicial"), Map.entry("growthPerOrbit", "Crescimento da órbita por volta"),
-        Map.entry("maxApoapsis", "Limite do raio máximo"), Map.entry("periapsisGrowthFraction", "Fração de crescimento do raio mínimo"),
-        Map.entry("previewSeconds", "Intervalo da previsão (s)"), Map.entry("radius", "Raio de influência"),
-        Map.entry("health", "HP máximo"), Map.entry("damage", "Dano"), Map.entry("cadence", "Cadência"),
-        Map.entry("walk", "Caminhada"), Map.entry("run", "Corrida"), Map.entry("spawn", "Aparições"),
-        Map.entry("type", "curva"), Map.entry("rate", "taxa"), Map.entry("cap", "limite"),
-        Map.entry("maxExtrasPerSpawn", "Máximo de extras por aparição"), Map.entry("maxExtrasNearby", "Máximo de extras próximos"),
-        Map.entry("intervalSeconds", "Intervalo (s)"), Map.entry("baseAppearances", "Média base de aparições"),
-        Map.entry("maxNearby", "Limite de caçadores próximos"), Map.entry("enabled", "Ativado"),
-        Map.entry("air", "Ar"), Map.entry("water", "Água"), Map.entry("lava", "Lava"),
-        Map.entry("chestBias", "Preferência por baús"), Map.entry("workbenchBias", "Preferência por bancadas"),
-        Map.entry("probability", "Probabilidade"), Map.entry("distance", "distância"),
-        Map.entry("timeGraceSeconds", "Carência de tempo (s)"), Map.entry("timeUnitSeconds", "Unidade de tempo (s)"),
-        Map.entry("spawnSafeRadius", "Raio seguro do spawn"), Map.entry("spawnDistanceUnit", "Unidade de distância (blocos)"),
-        Map.entry("spawnOrigin", "Referência de spawn"), Map.entry("corner", "Canto do HUD"),
-        Map.entry("offsetX", "Margem horizontal do HUD"), Map.entry("offsetY", "Margem vertical do HUD"),
-        Map.entry("width", "Largura do HUD"),
-        Map.entry("beaconWeight", "Peso da distância ao marcador"), Map.entry("timeWeight", "Peso do tempo ativo"),
-        Map.entry("spawnDistanceWeight", "Peso da distância ao spawn"), Map.entry("daggers", "Adagas em vez de espada"),
-        Map.entry("bow", "Arco"), Map.entry("shield", "Escudo"), Map.entry("helmet", "Elmo"),
-        Map.entry("chestplate", "Peitoral"), Map.entry("gloves", "Luvas"), Map.entry("leggings", "Grevas"),
-        Map.entry("base", "chance base"), Map.entry("curve", "curva"), Map.entry("minimumPressure", "Pressão mínima"),
-        Map.entry("swordWeight", "Peso para espadas"), Map.entry("daggerWeight", "Peso para adagas"),
-        Map.entry("bowWeight", "Peso para arcos"), Map.entry("shieldWeight", "Peso para escudos"),
-        Map.entry("armorWeight", "Peso para armaduras"), Map.entry("damageMultiplier", "Multiplicador de dano da arma"),
-        Map.entry("CRUDE", "Rústico"), Map.entry("COPPER", "Cobre"), Map.entry("BRONZE", "Bronze"),
-        Map.entry("IRON", "Ferro"), Map.entry("THORIUM", "Tório"), Map.entry("COBALT", "Cobalto"),
-        Map.entry("ADAMANTITE", "Adamantita"), Map.entry("MITHRIL", "Mithril"));
 
     private SettingsForm() {}
 
-    static List<Section> sections(JsonObject document) {
-        return List.of(section(document, "Mundos e HUD", "worlds", "hud"),
-            section(document, "Marcador", "beacon.route", "beacon.speed", "beacon.legSeconds", "beacon.initialHeading",
+    static List<Section> sections(JsonObject document, NomadeText text) {
+        return List.of(section(document, text, "section.worlds", "worlds", "hud"),
+            section(document, text, "section.beacon", "beacon.route", "beacon.speed", "beacon.legSeconds", "beacon.initialHeading",
                 "beacon.turnDegrees", "beacon.safeRadius", "beacon.distanceUnit", "beacon.origin"),
-            section(document, "Órbita do cometa", "beacon.orbit"),
-            section(document, "Criaturas - marcador", "creatures"),
-            section(document, "Caçador - marcador", "hunter.enabled", "hunter.health", "hunter.damage",
+            section(document, text, "section.orbit", "beacon.orbit"),
+            section(document, text, "section.creatures", "creatures"),
+            section(document, text, "section.hunter", "hunter.enabled", "hunter.health", "hunter.damage",
                 "hunter.cadence", "hunter.walk", "hunter.run", "hunter.spawn",
                 "hunter.intervalSeconds", "hunter.baseAppearances", "hunter.maxNearby"),
-            section(document, "Equipamento - chances", "hunter.equipment.beaconWeight", "hunter.equipment.timeWeight",
+            section(document, text, "section.chances", "hunter.equipment.beaconWeight", "hunter.equipment.timeWeight",
                 "hunter.equipment.spawnDistanceWeight", "hunter.equipment.daggers", "hunter.equipment.bow",
                 "hunter.equipment.shield", "hunter.equipment.helmet", "hunter.equipment.chestplate",
                 "hunter.equipment.gloves", "hunter.equipment.leggings"),
-            section(document, "Equipamento - rústico e cobre", "hunter.equipment.tiers.CRUDE", "hunter.equipment.tiers.COPPER"),
-            section(document, "Equipamento - bronze e ferro", "hunter.equipment.tiers.BRONZE", "hunter.equipment.tiers.IRON"),
-            section(document, "Equipamento - tório e cobalto", "hunter.equipment.tiers.THORIUM", "hunter.equipment.tiers.COBALT"),
-            section(document, "Equipamento - adamantita e mithril", "hunter.equipment.tiers.ADAMANTITE", "hunter.equipment.tiers.MITHRIL"),
-            section(document, "Blocos", "blocks"),
-            section(document, "Progressão", "progression.timeGraceSeconds", "progression.timeUnitSeconds",
+            section(document, text, "section.crudeCopper", "hunter.equipment.tiers.CRUDE", "hunter.equipment.tiers.COPPER"),
+            section(document, text, "section.bronzeIron", "hunter.equipment.tiers.BRONZE", "hunter.equipment.tiers.IRON"),
+            section(document, text, "section.thoriumCobalt", "hunter.equipment.tiers.THORIUM", "hunter.equipment.tiers.COBALT"),
+            section(document, text, "section.adamantiteMithril", "hunter.equipment.tiers.ADAMANTITE", "hunter.equipment.tiers.MITHRIL"),
+            section(document, text, "section.blocks", "blocks"),
+            section(document, text, "section.progression", "progression.timeGraceSeconds", "progression.timeUnitSeconds",
                 "progression.time.enabled", "progression.spawnSafeRadius", "progression.spawnDistanceUnit",
                 "progression.spawnOrigin", "progression.fromSpawn.enabled"),
-            section(document, "Tempo - criaturas", "progression.time.creatures"),
-            section(document, "Tempo - caçador", "progression.time.hunter"),
-            section(document, "Distância do spawn - criaturas", "progression.fromSpawn.creatures"),
-            section(document, "Distância do spawn - caçador", "progression.fromSpawn.hunter"));
+            section(document, text, "section.timeCreatures", "progression.time.creatures"),
+            section(document, text, "section.timeHunter", "progression.time.hunter"),
+            section(document, text, "section.distanceCreatures", "progression.fromSpawn.creatures"),
+            section(document, text, "section.distanceHunter", "progression.fromSpawn.hunter"));
     }
 
-    private static Section section(JsonObject document, String title, String... paths) {
+    private static Section section(JsonObject document, NomadeText text, String title, String... paths) {
         var fields = new ArrayList<Field>();
-        for (var path : paths) collect(fields, get(document, path), path, null);
-        return new Section(title, List.copyOf(fields));
+        for (var path : paths) collect(text, fields, get(document, path), path, null);
+        return new Section(text.get(title), List.copyOf(fields));
     }
 
-    private static void collect(List<Field> fields, JsonElement value, String path, String prefix) {
+    private static void collect(NomadeText text, List<Field> fields, JsonElement value, String path, String prefix) {
         String key = key(path);
-        String name = LABEL.getOrDefault(key, key);
+        String name = value.isJsonObject() && !isOrigin(path) && !labelsGroup(key, value.getAsJsonObject())
+            ? key : text.get("field." + key);
         String label = prefix == null ? name : prefix + " - " + name;
         if (value.isJsonObject() && !isOrigin(path)) {
             var object = value.getAsJsonObject();
-            String group = key.equals("air") || key.equals("water") || key.equals("lava") || key.equals("distance")
-                || object.has("base") || object.has("minimumPressure") || object.has("rate") && !key.equals("curve")
-                ? label : prefix;
-            value.getAsJsonObject().entrySet().forEach(entry ->
-                collect(fields, entry.getValue(), path + "." + entry.getKey(), group));
+            String group = labelsGroup(key, object) ? label : prefix;
+            object.entrySet().forEach(entry ->
+                collect(text, fields, entry.getValue(), path + "." + entry.getKey(), group));
             return;
         }
         var choices = switch (key) {
@@ -160,23 +124,28 @@ final class SettingsForm {
             case "type" -> names(NomadeConfig.Shape.values());
             default -> List.<String>of();
         };
-        if (path.equals("hud.enabled")) label = "Mostrar HUD";
-        if (path.equals("progression.time.enabled")) label = "Ativar progressão por tempo";
-        if (path.equals("progression.fromSpawn.enabled")) label = "Ativar progressão por distância do spawn";
+        if (path.equals("hud.enabled")) label = text.get("field.showHud");
+        if (path.equals("progression.time.enabled")) label = text.get("field.timeEnabled");
+        if (path.equals("progression.fromSpawn.enabled")) label = text.get("field.spawnEnabled");
         String help = switch (key) {
-            case "worlds" -> "Separe os nomes internos por vírgula. Vazio desativa o Nômade em todos.";
-            case "origin", "spawnOrigin" -> "Use x, y, z. Deixe vazio para seguir o spawn do mundo.";
-            case "probability", "periapsisGrowthFraction", "base" -> "Valor entre 0 e 1.";
-            case "minimumPressure" -> "Só entra no sorteio quando essa pressão é atingida.";
+            case "worlds" -> text.get("help.worlds");
+            case "origin", "spawnOrigin" -> text.get("help.origin");
+            case "probability", "periapsisGrowthFraction", "base" -> text.get("help.fraction");
+            case "minimumPressure" -> text.get("help.minimumPressure");
             case "swordWeight", "daggerWeight", "bowWeight", "shieldWeight", "armorWeight" ->
-                "Peso em relação aos outros níveis. Zero retira este nível do sorteio.";
-            case "offsetX", "offsetY", "width" -> "Em pixels.";
-            case "type" -> "A fórmula define como o efeito cresce.";
-            case "rate" -> "Controla a rapidez do crescimento.";
-            case "cap" -> "Multiplicador máximo desta fonte.";
+                text.get("help.weight");
+            case "offsetX", "offsetY", "width" -> text.get("help.pixels");
+            case "type" -> text.get("help.type");
+            case "rate" -> text.get("help.rate");
+            case "cap" -> text.get("help.cap");
             default -> "";
         };
         fields.add(new Field(path, label, help, choices));
+    }
+
+    private static boolean labelsGroup(String key, JsonObject object) {
+        return key.equals("air") || key.equals("water") || key.equals("lava") || key.equals("distance")
+            || object.has("base") || object.has("minimumPressure") || object.has("rate") && !key.equals("curve");
     }
 
     private static List<String> names(Enum<?>[] values) {

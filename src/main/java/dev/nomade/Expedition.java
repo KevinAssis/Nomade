@@ -69,7 +69,7 @@ final class Expedition {
             if (!enabled || point == null) return;
             collector.addIgnoreViewDistance(new MapMarkerBuilder("nomade-beacon", "Coordinate.png",
                 new Transform(point.x(), point.y(), point.z())).withIconSize(MapMarkerIconSize.Major)
-                .withName(Message.raw("Nômade")).build());
+                .withName(Message.translation("server.nomade.beacon.marker")).build());
         });
     }
 

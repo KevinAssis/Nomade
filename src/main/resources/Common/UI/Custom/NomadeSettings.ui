@@ -6,7 +6,7 @@ $C.@PageOverlay {
         Anchor: (Width: 790, Height: 600);
         Label {
             Anchor: (Top: 20, Left: 26, Height: 36);
-            Text: "Nômade";
+            Text: %server.nomade.ui.title;
             Style: (FontSize: 27, TextColor: #F5D998, RenderBold: true);
         }
         $C.@DropdownBox #Section {
@@ -17,7 +17,7 @@ $C.@PageOverlay {
             LayoutMode: Left;
             $C.@SmallSecondaryTextButton #Previous {
                 @Anchor = (Width: 100);
-                @Text = "Anterior";
+                @Text = %server.nomade.ui.previous;
             }
             Label #Page {
                 Anchor: (Width: 76);
@@ -25,7 +25,7 @@ $C.@PageOverlay {
             }
             $C.@SmallSecondaryTextButton #Next {
                 @Anchor = (Width: 100);
-                @Text = "Próxima";
+                @Text = %server.nomade.ui.next;
             }
         }
         Label #Heading {
@@ -44,20 +44,20 @@ $C.@PageOverlay {
             Anchor: (Bottom: 23, Left: 26, Right: 26, Height: 35);
             LayoutMode: Left;
             $C.@SmallSecondaryTextButton #Save {
-                @Anchor = (Width: 128);
-                @Text = "Salvar e aplicar";
+                @Anchor = (Width: 165);
+                @Text = %server.nomade.ui.save;
             }
             $C.@SmallSecondaryTextButton #Reload {
                 @Anchor = (Width: 123, Left: 8);
-                @Text = "Recarregar";
+                @Text = %server.nomade.ui.reload;
             }
             $C.@SmallSecondaryTextButton #Profiles {
                 @Anchor = (Width: 125, Left: 8);
-                @Text = "Perfis JSON";
+                @Text = %server.nomade.ui.profiles;
             }
             $C.@SmallTertiaryTextButton #Close {
                 @Anchor = (Width: 92, Left: 8);
-                @Text = "Fechar";
+                @Text = %server.nomade.ui.close;
             }
         }
     }

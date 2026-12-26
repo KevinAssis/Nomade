@@ -78,28 +78,28 @@ final class NomadeProfiles {
         var target = file(requestedName);
         try {
             var attributes = existing(target);
-            if (attributes.size > MAX_BYTES) throw new IOException("O perfil excede 256 KB.");
+            if (attributes.size > MAX_BYTES) throw new NomadeText.Invalid("error.tooLarge");
             try (var input = Files.newInputStream(target, LinkOption.NOFOLLOW_LINKS)) {
                 byte[] bytes = input.readNBytes(MAX_BYTES + 1);
-                if (bytes.length > MAX_BYTES) throw new IOException("O perfil excede 256 KB.");
+                if (bytes.length > MAX_BYTES) throw new NomadeText.Invalid("error.tooLarge");
                 return NomadeConfig.readProfile(new String(bytes, StandardCharsets.UTF_8));
             }
         } catch (NoSuchFileException missing) {
-            throw new IOException("Perfil " + target.getFileName() + " não encontrado.", missing);
+            throw new NomadeText.Invalid(missing, "error.missing", target.getFileName());
         }
     }
 
     synchronized Path export(String requestedName, NomadeConfig config, Existing confirmed) throws IOException {
         var target = file(requestedName);
         var bytes = config.asFile().getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > MAX_BYTES) throw new IOException("O perfil excede 256 KB.");
+        if (bytes.length > MAX_BYTES) throw new NomadeText.Invalid("error.tooLarge");
         Files.createDirectories(directory);
         var temporary = Files.createTempFile(directory, ".nomade-", ".tmp");
         try {
             Files.write(temporary, bytes);
             if (confirmed != null) {
                 if (!confirmed.equals(existing(target))) {
-                    throw new IOException("O perfil mudou. Exporte de novo para revisar a substituição.");
+                    throw new NomadeText.Invalid("error.changed");
                 }
                 return Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -115,7 +115,7 @@ final class NomadeProfiles {
 
     private static Existing existing(Path target) throws IOException {
         var attributes = Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        if (!attributes.isRegularFile()) throw new IOException("O perfil precisa ser um arquivo JSON comum.");
+        if (!attributes.isRegularFile()) throw new NomadeText.Invalid("error.notRegular");
         return new Existing(target.getFileName().toString(), attributes.size(), attributes.lastModifiedTime(), attributes.fileKey());
     }
 

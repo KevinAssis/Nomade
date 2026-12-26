@@ -59,8 +59,10 @@ public final class NomadePlugin extends JavaPlugin {
         return profiles;
     }
 
+    static final class StaleSettings extends IllegalStateException {}
+
     synchronized void applyConfig(NomadeConfig expected, NomadeConfig next) throws IOException {
-        if (config != expected) throw new IllegalStateException("Outro operador salvou alterações. Recarregue o menu.");
+        if (config != expected) throw new StaleSettings();
         next.save(getDataDirectory());
         config = next;
     }

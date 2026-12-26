@@ -122,12 +122,12 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
             var document = JsonParser.parseString(json).getAsJsonObject();
             var baseline = JsonParser.parseString(defaults()).getAsJsonObject();
             if (document.keySet().stream().noneMatch(baseline::has)) {
-                throw new IllegalArgumentException("O arquivo não contém configurações do Nômade.");
+                throw new NomadeText.Invalid("error.empty");
             }
             merge(baseline, document);
             return fromJson(baseline);
         } catch (JsonParseException | IllegalStateException | NullPointerException invalid) {
-            throw new IllegalArgumentException("O perfil tem JSON inválido ou valores incompatíveis.", invalid);
+            throw new NomadeText.Invalid(invalid, "error.invalidJson");
         }
     }
 
@@ -179,7 +179,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
 
     private void validate() {
         if (worlds == null || worlds.stream().anyMatch(name -> name == null || name.isBlank())) {
-            throw new IllegalArgumentException("Informe nomes válidos em worlds.");
+            throw new NomadeText.Invalid("error.worlds");
         }
         Objects.requireNonNull(beacon.route, "Modo de rota inválido.");
         range("beacon.speed", beacon.speed, 0, 50);
@@ -223,7 +223,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
 
     static void range(String name, double value, double min, double max) {
         if (!Double.isFinite(value) || value < min || value > max) {
-            throw new IllegalArgumentException(name + " deve ficar entre " + min + " e " + max);
+            throw new NomadeText.Invalid("error.range", name, min, max);
         }
     }
 }

@@ -25,7 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 final class BlockPressure {
     enum Kind { AIR, WATER, LAVA }
-    enum Target { COMMON, CHEST, BENCH }
+    enum Target { COMMON, BENCH }
 
     record Cell(int x, int y, int z) {
         static Cell at(Vector3dc point) {
@@ -46,12 +46,11 @@ final class BlockPressure {
     static double[] contribution(NomadeConfig.Blocks config, double distance, boolean[] due) {
         var chances = new double[KINDS.length * TARGETS.length];
         var conversions = config.conversions();
-        double chest = config.chestBias().at(distance), bench = config.workbenchBias().at(distance);
+        double bench = config.workbenchBias().at(distance);
         for (int i = 0; i < KINDS.length; i++) {
             if (!due[i]) continue;
             var conversion = conversions.get(i);
             chances[index(i, Target.COMMON)] = conversion.chance(distance, 1);
-            chances[index(i, Target.CHEST)] = conversion.chance(distance, chest);
             chances[index(i, Target.BENCH)] = conversion.chance(distance, bench);
         }
         return chances;
@@ -99,8 +98,7 @@ final class BlockPressure {
             for (int i = 0; i < KINDS.length; i++) {
                 if (!due[i]) continue;
                 draws[i] = random.nextDouble();
-                if (draws[i] < Math.max(chances[index(i, Target.COMMON)],
-                    Math.max(chances[index(i, Target.CHEST)], chances[index(i, Target.BENCH)]))) candidates++;
+                if (draws[i] < Math.max(chances[index(i, Target.COMMON)], chances[index(i, Target.BENCH)])) candidates++;
             }
             if (candidates == 0) continue;
             var block = entry.getKey();
@@ -117,7 +115,6 @@ final class BlockPressure {
     }
 
     private static Target category(BlockType type) {
-        if (isChest(type)) return Target.CHEST;
         if (type.getBench() != null) return Target.BENCH;
         return Target.COMMON;
     }

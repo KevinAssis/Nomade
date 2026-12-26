@@ -105,6 +105,23 @@ final class LocalSmoke {
         var dummyPlayer = new PlayerRef(null, java.util.UUID.randomUUID(), "NomadeTest", "pt-BR", null, null);
         new NomadeHud(dummyPlayer, config.hud()).build(hudCommands);
         check(hudCommands.getCommands().length == 2, "layout e ancoragem do HUD");
+        check(config.beacon().speed() == .10 && config.beacon().safeRadius() == 120, "margem inicial do perfil fácil");
+        check(new NomadeConfig.Curve(NomadeConfig.Shape.AFFINE, 1, 0).at(300) == 301, "curva sem teto");
+        near(config.hunter().roundSeconds(0), 75, "intervalo inicial");
+        var fasterRounds = config.toJson();
+        fasterRounds.getAsJsonObject("hunter").getAsJsonObject("intervalScale").addProperty("cap", 0);
+        near(NomadeConfig.fromJson(fasterRounds).hunter().roundSeconds(1e20), 1, "intervalo mínimo");
+        for (int limit : new int[] {100, -1, 0}) {
+            fasterRounds.getAsJsonObject("hunter").addProperty("maxNearby", limit);
+            check(NomadeConfig.fromJson(fasterRounds).hunter().maxNearby() == limit, "limite de caçadores " + limit);
+        }
+        var pursuit = config.hunter().pursuit();
+        near(pursuit.coordinateChance(pursuit.pressure(2999, config.beacon())), 0, "rastreio abaixo do limiar");
+        check(pursuit.coordinateChance(pursuit.pressure(10000, config.beacon())) > 0, "rastreio tardio");
+        var previewText = new NomadeText(dummyPlayer.getLanguage());
+        var baseline = NomadePreview.lines(config, previewText, 0, 0, 0);
+        var distant = NomadePreview.lines(config, previewText, 10000, 10000, 10000);
+        check(baseline.size() == 10 && distant.size() == 10 && !baseline.equals(distant), "prévia da dificuldade");
         checkMenu(plugin, dummyPlayer);
         checkProfiles(plugin, dummyPlayer);
         var equipment = checkEquipment(config);
@@ -116,7 +133,7 @@ final class LocalSmoke {
         var single = BlockPressure.at(config.blocks(), List.of(first), cell);
         var overlap = BlockPressure.at(config.blocks(), List.of(first, second), cell);
         for (int i = 0; i < single.length; i++) near(overlap[i], single[i] * 2, "soma na interseção " + i);
-        check(overlap[1] > overlap[0] && overlap[2] > overlap[0], "viés de baú e bancada");
+        check(overlap[1] > overlap[0], "viés de bancada");
         for (var type : NomadeConfig.Shape.values()) {
             var curve = new NomadeConfig.Curve(type, .5, 4);
             near(curve.at(0), 1, "base da curva " + type);
@@ -180,7 +197,7 @@ final class LocalSmoke {
         var steady = new NomadeConfig.Curve(NomadeConfig.Shape.CONSTANT, 0, 1);
         var half = new NomadeConfig.Conversion(10, .5, steady);
         var disabled = new NomadeConfig.Conversion(10, 0, steady);
-        var blockRules = new NomadeConfig.Blocks(1, steady, steady, half, disabled, disabled, config.blocks().chestSeal());
+        var blockRules = new NomadeConfig.Blocks(1, steady, half, disabled, disabled, config.blocks().chestSeal());
         check(BlockOperations.setBlock(chunks, section, 28, 240, 8, rockIndex, rock, 0, 0, 0), "bloco na interseção");
         BlockPressure.apply(world, blockRules, List.of(new Expedition.Participant(null, null, center, 1, 0),
             new Expedition.Participant(null, null, new Vector3d(center).add(.5, 0, 0), 1, 0)), new boolean[] {true, false, false});
@@ -203,6 +220,18 @@ final class LocalSmoke {
         var ref = spawned.get();
         check(result == SpawnTestResult.TEST_OK && ref != null && other != null, "surgimento validado do caçador " + result);
         var original = other.left();
+        var cache = com.hypixel.hytale.server.npc.role.support.PositionCache.get(original, store);
+        var role = store.getComponent(original, com.hypixel.hytale.server.npc.components.NPCComponent.getComponentType()).getRole();
+        var vision = new CreatureVision(role, cache);
+        var nativePlayers = cache.getPlayers();
+        int detection = Math.max(nativePlayers.getMaxDistanceSorted(), nativePlayers.getMaxDistanceUnsorted());
+        check(detection > 0, "sensor visual nativo do Sheep");
+        vision.apply(2);
+        int enhanced = Math.max(nativePlayers.getMaxDistanceSorted(), nativePlayers.getMaxDistanceUnsorted());
+        check(enhanced == detection * 2, "alcance visual consultado pela IA foi ampliado");
+        vision.apply(1);
+        check(Math.max(nativePlayers.getMaxDistanceSorted(), nativePlayers.getMaxDistanceUnsorted()) == detection,
+            "alcance visual nativo restaurado");
         check(store.getComponent(original, plugin.stats) != null, "NPC registrado antes de descarregar");
         var holder = store.removeEntity(original, RemoveReason.UNLOAD);
         check(holder.getComponent(plugin.stats) != null, "o holder de restauração contém os atributos do mod");
@@ -233,7 +262,7 @@ final class LocalSmoke {
             try {
                 var state = store.getComponent(ref, plugin.stats);
                 check(state != null && state.brain != null, "sistemas do NPC e cérebro executados");
-                state.factors = new Expedition.Factors(1, 2, 1, 1, 1, 1);
+                state.factors = new Expedition.Factors(1, 2, 1, 1, 1, 1, 1);
                 var damage = new Damage(new Damage.EntitySource(ref), DamageCause.PHYSICAL, 10);
                 DamageSystems.executeDamage(victim, store, damage);
                 check(!damage.isCancelled(), "ataque a NPC de outro papel");
@@ -447,11 +476,26 @@ final class LocalSmoke {
         var commands = new UICommandBuilder();
         var events = new UIEventBuilder();
         page.build(null, commands, events, null);
-        check(commands.getCommands().length > 20 && events.getEvents().length == 7, "comandos e ações do menu gerados");
+        check(commands.getCommands().length > 20 && events.getEvents().length == 8, "comandos e ações do menu gerados");
         var selectors = java.util.Arrays.stream(commands.getCommands()).map(command -> command.selector)
             .filter(java.util.Objects::nonNull).toList();
         check(selectors.containsAll(List.of("#Previous.Visible", "#Next.Visible")), "navegação usa seletor aceito pelo cliente");
         check(selectors.stream().noneMatch(selector -> selector.endsWith(".Enabled")), "menu não envia Enabled ao cliente");
+        page.handleDataEvent(null, null, """
+            {"Action":"preview","View":"0/0"}
+            """);
+        var previewCommands = new UICommandBuilder();
+        var previewEvents = new UIEventBuilder();
+        page.build(null, previewCommands, previewEvents, null);
+        check(previewEvents.getEvents().length == 4
+            && java.util.Arrays.stream(previewCommands.getCommands())
+                .anyMatch(command -> "#Result9.Text".equals(command.selector)), "prévia com três controles e retorno");
+        page.handleDataEvent(null, null, """
+            {"Action":"preview-change","@Beacon":"10000"}
+            """);
+        page.handleDataEvent(null, null, """
+            {"Action":"preview-back"}
+            """);
         var original = plugin.config;
         page.handleDataEvent(null, null, """
             {"Action":"section","View":"0/0","@Section":"1","@Field5":"420"}
@@ -538,6 +582,8 @@ final class LocalSmoke {
             {"Action":"export","@ProfileName":"Expedição-1"}
             """);
         var archive = plugin.profiles();
+        check(archive.names().containsAll(List.of("Nomade-Easy", "Nomade-Standard", "Nomade-Hard"))
+            && archive.load("Nomade-Easy").beacon().speed() == .10, "perfis automáticos");
         check(archive.names().contains("Expedição-1") && archive.load("Expedição-1").hud().width() == 421
             && plugin.config == initial, "exportação inclui rascunho sem aplicar ao mundo");
         page.handleDataEvent(null, null, """

@@ -1,0 +1,11 @@
+{
+  "beacon": {"speed":0.85,"safeRadius":70},
+  "creatures": {"health":{"rate":0.35,"cap":5},"damage":{"rate":0.3,"cap":4},"spawn":{"rate":0.3,"cap":4}},
+  "hunter": {
+    "baseAppearances":0.7,"intervalSeconds":35,"maxNearby":16,
+    "intervalScale":{"type":"AFFINE","rate":0.2,"cap":10},
+    "pursuit":{"coordinates":{"base":0.1},"breakBlocks":{"base":0.15}}
+  },
+  "progression":{"timeGraceSeconds":900},
+  "blocks":{"chestSeal":{"probability":0.02}}
+}

@@ -1,0 +1,85 @@
+$C = "Common.ui";
+$C.@PageOverlay {
+    LayoutMode: Middle;
+    $C.@DecoratedContainer {
+        Anchor: (Width: 790, Height: 585);
+        Label {
+            Anchor: (Top: 20, Left: 26, Height: 36);
+            Text: %server.nomade.ui.preview;
+            Style: (FontSize: 25, TextColor: #F5D998, RenderBold: true);
+        }
+        Label {
+            Anchor: (Top: 65, Left: 26, Height: 20);
+            Text: %server.nomade.preview.beacon;
+        }
+        $C.@DropdownBox #Beacon {
+            @Anchor = (Top: 90, Left: 26, Width: 212);
+        }
+        Label {
+            Anchor: (Top: 65, Left: 270, Height: 20);
+            Text: %server.nomade.preview.spawn;
+        }
+        $C.@DropdownBox #Spawn {
+            @Anchor = (Top: 90, Left: 270, Width: 212);
+        }
+        Label {
+            Anchor: (Top: 65, Left: 514, Height: 20);
+            Text: %server.nomade.preview.elapsed;
+        }
+        $C.@DropdownBox #Elapsed {
+            @Anchor = (Top: 90, Left: 514, Width: 212);
+        }
+        Label #PreviewStatus {
+            Anchor: (Top: 136, Left: 26, Right: 26, Height: 25);
+            Style: (FontSize: 15, TextColor: #F5D998);
+        }
+        Group {
+            Anchor: (Top: 174, Left: 26, Right: 26, Height: 320);
+            LayoutMode: Top;
+            Label #Result0 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result1 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result2 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result3 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result4 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result5 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result6 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result7 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result8 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+            Label #Result9 {
+                Anchor: (Height: 30);
+                Style: (FontSize: 16, TextColor: #E8EFE6);
+            }
+        }
+        $C.@SmallTertiaryTextButton #PreviewBack {
+            @Anchor = (Bottom: 24, Left: 26, Width: 130);
+            @Text = %server.nomade.ui.back;
+        }
+    }
+}

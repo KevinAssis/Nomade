@@ -22,6 +22,7 @@ final class NomadeHud extends CustomUIHud {
         "ahead", "aheadRight", "right", "behindRight", "behind", "behindLeft", "left", "aheadLeft"
     };
     private static final String LAYOUT = layout();
+    private static final int ROWS = 16;
     private final NomadeConfig.Hud settings;
     private List<String> last = List.of();
 
@@ -38,7 +39,7 @@ final class NomadeHud extends CustomUIHud {
         builder.appendInline(null, LAYOUT);
         var anchor = new Anchor();
         anchor.setWidth(Value.of(settings.width()));
-        anchor.setHeight(Value.of(219));
+        anchor.setHeight(Value.of(ROWS * 17 + 18));
         switch (settings.corner()) {
             case TOP_LEFT, TOP_RIGHT -> anchor.setTop(Value.of(settings.offsetY()));
             case BOTTOM_LEFT, BOTTOM_RIGHT -> anchor.setBottom(Value.of(settings.offsetY()));
@@ -73,25 +74,37 @@ final class NomadeHud extends CustomUIHud {
         var hunter = expedition.factors(viewer.position(), true);
         var odds = BlockPressure.at(expedition.config.blocks(), expedition.players(), BlockPressure.Cell.at(viewer.position()));
         var state = expedition.config.hunter();
-        double expected = expedition.hunterExpected(viewer.position());
+        double expected = expedition.hunterExpected(viewer);
         var forecast = expedition.forecast();
         String direction = text.get("hud." + CARDINAL[sector(Math.toRadians(forecast.heading()))]);
         String course = forecast.stationary() ? text.get("hud.stationary")
             : forecast.inSeconds() == 0 ? text.get("hud.constant", direction)
                 : text.get("hud.next", direction, seconds(forecast.inSeconds()));
-        var rows = List.of(text.get("hud.beacon", bearing), course,
-            text.get("hud.timeSpawn", duration(text, expedition.activeSeconds()), Math.round(viewer.spawnDistance())),
-            text.get("hud.creatures", factors(text, ordinary)),
-            text.get("hud.spawn", ordinary.spawn()),
-            state.enabled() ? text.get("hud.hunter", factors(text, hunter)) : text.get("hud.hunterOff"),
-            state.enabled() ? text.get("hud.hunterWave", expected, seconds(expedition.nextHunter())) : "",
-            blockLine(text, "air", 0, expedition, odds), blockLine(text, "water", 1, expedition, odds),
-            blockLine(text, "lava", 2, expedition, odds));
+        var rows = new java.util.ArrayList<String>(ROWS);
+        rows.add(text.get("hud.beacon", bearing));
+        rows.add(course);
+        rows.add(text.get("hud.elapsed", duration(text, expedition.activeSeconds())));
+        rows.add(text.get("hud.spawnDistance", Math.round(viewer.spawnDistance())));
+        rows.addAll(statLines(text, "creatures", ordinary));
+        boolean spawning = state.enabled() && state.maxNearby() != 0 && state.baseAppearances() > 0;
+        rows.add(spawning ? text.get("hud.hunterRound", number(text, expected), text.format("%.1f", expedition.hunterRound(viewer)))
+            : text.get(state.enabled() ? "hud.hunterSpawningOff" : "hud.hunterOff"));
+        rows.add(spawning && expedition.hunterEngages(viewer)
+            ? text.get("hud.hunterNext", seconds(expedition.nextHunter(viewer))) : "");
+        if (state.enabled()) rows.addAll(statLines(text, "hunter", hunter));
+        else rows.addAll(List.of("", "", ""));
+        rows.add(blockLine(text, "air", 0, expedition, odds));
+        rows.add(blockLine(text, "water", 1, expedition, odds));
+        rows.add(blockLine(text, "lava", 2, expedition, odds));
+        rows.add(expedition.config.blocks().chestSeal().probability() > 0
+            ? text.get("hud.chestSeal", expedition.config.blocks().chestSeal().chance(viewer.outside()) * 100) : "");
         ((NomadeHud) hud).write(rows);
     }
 
-    private static String factors(NomadeText text, Expedition.Factors value) {
-        return text.get("hud.factors", value.health(), value.damage(), value.cadence(), value.walk(), value.run());
+    static List<String> statLines(NomadeText text, String who, Expedition.Factors value) {
+        return List.of(text.get("hud.stats", text.get("hud.group." + who), number(text, value.health()), number(text, value.damage())),
+            text.get("hud.mobility", number(text, value.walk()), number(text, value.run())),
+            text.get("hud.senses", number(text, value.cadence()), number(text, value.vision()), number(text, value.spawn())));
     }
 
     private static String blockLine(NomadeText text, String block, int index, Expedition expedition, double[] odds) {
@@ -99,8 +112,11 @@ final class NomadeHud extends CustomUIHud {
         if (expedition.config.blocks().conversions().get(index).probability() == 0) return text.get("hud.conversionOff", name);
         return text.get("hud.conversion", name, seconds(expedition.nextBlock(index)),
             odds[BlockPressure.index(index, BlockPressure.Target.COMMON)] * 100,
-            odds[BlockPressure.index(index, BlockPressure.Target.CHEST)] * 100,
             odds[BlockPressure.index(index, BlockPressure.Target.BENCH)] * 100);
+    }
+
+    static String number(NomadeText text, double value) {
+        return text.format(value >= 1e4 ? "%.1e" : "%.2f", value);
     }
 
     private void write(List<String> rows) {

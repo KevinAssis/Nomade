@@ -1,4 +1,4 @@
-# Nomad (Nômade)
+# Nomad
 
 [Leia em português](README.pt-BR.md)
 
@@ -8,7 +8,9 @@ Follow a moving beacon in **Hytale 0.8.3**. Straying from it makes nearby creatu
 
 1. Download the JAR from [CurseForge](https://www.curseforge.com/hytale/mods/nomad-nomade) or [GitHub Releases](https://github.com/KevinAssis/Nomade/releases/latest).
 2. For single-player, place the JAR in `UserData/Mods` and enable Nomad in the world's settings. For a dedicated server, place it in the server's `mods` directory. Remove the previous Nomad JAR before starting.
-3. Enter the world in Adventure mode, open the map, and locate **Nomad Beacon**. The HUD shows how far away it is, which way to head, and what happens as you fall behind.
+3. Enter the world in Adventure mode, open the map, and locate **Nomad**. The HUD shows how far away it is, which way to head, and what happens as you fall behind.
+
+The default Easy settings move Nomad in a straight line at 0.10 blocks per second. The 120-block safe radius gives a player who stays at spawn about 20 minutes to build workbenches and chests, gather supplies, and prepare to move. Existing saves retain the values in their configuration.
 
 Nomad applies by default to the world whose internal name is `default`. The HUD, settings, and map marker support English and Brazilian Portuguese. Players can use the HUD and play without operator permissions.
 
@@ -21,7 +23,7 @@ Nomad applies by default to the world whose internal name is `default`. The HUD,
 | `/nomade` or `/nomad` | Hytale operators (`hytale:Admin`) | Open Nomad settings |
 | `/op self` | Single-player world owner | Grant yourself operator access using Hytale's built-in command |
 
-Use **Save and apply** to validate and apply your changes while the world runs. If another operator saves first, reload the menu before saving. **JSON Profiles** exports settings and drafts or imports a profile into the current world. Profiles live in `UserData/NomadeProfiles` for single-player and `mods/KevinAssis_Nomade/profiles` on a dedicated server. They carry settings between worlds. Active time and beacon progress belong to each world.
+Use **Save and apply** to validate and apply your changes while the world runs. If another operator saves first, reload the menu before saving. **Preview** shows what the HUD would report for a chosen distance from Nomad, distance from spawn, and elapsed active minutes. It uses your draft settings. **JSON Profiles** creates Easy, Standard, and Hard presets when opened and exports settings and drafts or imports a profile into the current world. Profiles live in `UserData/NomadeProfiles` for single-player and `mods/KevinAssis_Nomade/profiles` on a dedicated server. They carry settings between worlds. Active time and beacon progress belong to each world.
 
 The server creates `mods/KevinAssis_Nomade/nomade.json`. Missing keys inherit values from the [default configuration](src/main/resources/nomade-defaults.json). Restart the server after making manual changes. The per-world `Nomade-beacon.json` stores the active clock and beacon position. Keep both files when updating.
 
@@ -29,10 +31,18 @@ The server creates `mods/KevinAssis_Nomade/nomade.json`. Missing keys inherit va
 | --- | --- |
 | `worlds` | Internal names of the worlds in which the mod runs |
 | `beacon` | Safe radius, distance scaling, and movement. Routes include straight, comet, zigzag, random legs, and stationary |
-| `creatures`, `hunter` | Creature stats, spawn rates, and the Nomad Hunter's appearances and equipment |
+| `creatures`, `hunter` | Creature stats, spawn rates, and sight, and the Nomad Hunter's appearances, pursuit, and equipment |
 | `progression` | Additional difficulty based on active time and distance from spawn |
 | `blocks` | Terrain conversion rules and optional chest seals |
 | `hud` | Visibility, corner, margins, and width |
+
+## Tuning difficulty
+
+A saturating curve grows quickly at first and gradually approaches its ceiling, such as ×2. Set the cap to zero to remove the configured ceiling on an affine, exponential, quadratic, or logarithmic curve. A saturating curve with cap zero approaches ×2 by design.
+
+The time per leg changes how often zigzag and random routes turn. The distance covered before a turn is speed multiplied by leg duration. The straight route only uses speed and heading, and comet speed depends on its period and orbit radii.
+
+Hunters arrive individually. Pressure can raise the expected number per round and shorten the round to its configured minimum. The nearby limit supports up to 100 hunters, or unlimited with `-1`. High limits can overload the server. Set it to zero to stop new hunters. Creature and hunter sight have separate curves. Hunters can gain approximate tracking beyond a configurable distance from Nomad, and optional obstacle breaking has its own chance curve. Empty chests follow the common block rules.
 
 ## Chest seals
 

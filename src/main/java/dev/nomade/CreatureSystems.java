@@ -19,6 +19,7 @@ import com.hypixel.hytale.server.core.modules.entitystats.modifier.StaticModifie
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.npc.NPCPlugin;
 import com.hypixel.hytale.server.npc.components.NPCComponent;
+import com.hypixel.hytale.server.npc.role.support.PositionCache;
 import com.hypixel.hytale.server.npc.components.SpawnBeaconReference;
 import com.hypixel.hytale.server.npc.components.SpawnMarkerReference;
 import com.hypixel.hytale.server.npc.components.Timers;
@@ -50,6 +51,7 @@ final class CreatureSystems {
         float secondsAlone;
         long revision = -1;
         HunterBrain brain;
+        CreatureVision vision;
 
         @Override public Stats clone() { return new Stats(); }
     }
@@ -111,6 +113,7 @@ final class CreatureSystems {
                     state.factors = Expedition.Factors.BASE;
                     state.spawned = false;
                     updateHealth(store, ref, 1);
+                    if (state.vision != null) state.vision.apply(1);
                     if (state.brain != null) state.brain.clear(ref, position, buffer);
                     state.brain = null;
                 }
@@ -120,6 +123,15 @@ final class CreatureSystems {
                 state.revision = active.revision();
                 state.factors = hunter && !active.config.hunter().enabled() ? Expedition.Factors.BASE : active.factors(position, hunter);
                 updateHealth(store, ref, state.factors.health());
+                if (!hunter && (state.factors.vision() > 1 || state.vision != null)) {
+                    var cache = PositionCache.get(ref, buffer);
+                    if (cache != null) {
+                        if (state.vision == null || !state.vision.matches(npc.getRole(), cache)) {
+                            state.vision = new CreatureVision(npc.getRole(), cache);
+                        }
+                        state.vision.apply(state.factors.vision());
+                    }
+                }
             }
             boolean extra = store.getComponent(ref, plugin.extra) != null;
             if (hunter || extra) {
@@ -149,7 +161,7 @@ final class CreatureSystems {
             }
             if (!hunter && state.factors.cadence() > 1) {
                 var timers = store.getComponent(ref, Timers.getComponentType());
-                float extraTime = (float) (dt * (state.factors.cadence() - 1));
+                float extraTime = finiteFloat(dt * (state.factors.cadence() - 1));
                 if (timers != null) {
                     for (var timer : timers.getTimers()) timer.tick(extraTime);
                 }
@@ -159,7 +171,7 @@ final class CreatureSystems {
                 state.brain = null;
             } else if (hunter) {
                 if (state.brain == null) state.brain = new HunterBrain();
-                state.brain.tick(dt, ref, position, active, buffer, state.factors.cadence());
+                state.brain.tick(dt, ref, position, active, buffer, state.factors.cadence(), state.factors.vision());
             }
         }
     }
@@ -170,7 +182,8 @@ final class CreatureSystems {
         var hp = stats == null ? null : stats.get(key);
         if (hp == null || hp.get() <= 0 || hp.getMax() <= 0) return;
         var current = stats.getModifier(key, HEALTH);
-        float desired = (float) multiplier;
+        double base = current instanceof StaticModifier modifier ? hp.getMax() / (double) modifier.getAmount() : hp.getMax();
+        float desired = finiteFloat(Math.min(multiplier, Float.MAX_VALUE / Math.max(1, base)));
         if (current instanceof StaticModifier modifier && modifier.getAmount() == desired
             || current == null && desired == 1) return;
         float fraction = hp.get() / hp.getMax();
@@ -213,7 +226,7 @@ final class CreatureSystems {
                     boost = role.getBodySteering().getSpeed() >= RUN_STEERING ? state.factors.run() : state.factors.walk();
                 }
                 if (boost != 1 || state.speedModified) npc.invalidateCachedHorizontalSpeedMultiplier();
-                if (boost != 1) speed.setFloat(npc, (float) (npc.getCurrentHorizontalSpeedMultiplier(ref, buffer) * boost));
+                if (boost != 1) speed.setFloat(npc, finiteFloat(npc.getCurrentHorizontalSpeedMultiplier(ref, buffer) * boost));
                 state.speedModified = boost != 1;
                 // The custom hunter action already scales its own pause and aim.
                 if (state.factors.cadence() > 1 && !HUNTER.equals(npc.getRoleName())) {
@@ -263,7 +276,7 @@ final class CreatureSystems {
                     multiplier *= HunterEquipment.damageMultiplier(buffer, attacker, active.config.hunter().equipment(), projectile);
                 }
             }
-            damage.setAmount((float) (damage.getAmount() * multiplier));
+            damage.setAmount(finiteFloat(damage.getAmount() * multiplier));
         }
     }
 
@@ -276,20 +289,19 @@ final class CreatureSystems {
             (npc, ref, entities) -> entities.ensureComponent(ref, active.plugin.extra));
     }
 
-    static void spawnHunters(Expedition active, Store<EntityStore> store, List<Expedition.Participant> players) {
-        if (!active.world.getWorldConfig().isSpawningNPC()) return;
+    static void spawnHunter(Expedition active, Store<EntityStore> store, Expedition.Participant player, double chance) {
+        if (!active.world.getWorldConfig().isSpawningNPC() || !HunterBrain.valid(player.ref().getReference(), store)
+            || ThreadLocalRandom.current().nextDouble() >= chance) return;
         var config = active.config.hunter();
-        for (var player : players) {
-            if (!HunterBrain.valid(player.ref().getReference(), store)) continue;
-            int slots = config.maxNearby() - count(store, active, player.position(), active.config.creatures().radius(), true);
-            int amount = rollCount(active.hunterExpected(player), slots);
-            if (amount == 0) continue;
-            var equipment = config.equipment();
-            double pressure = HunterEquipment.pressure(equipment, active.config.progression(), player, active.activeSeconds());
-            spawnAround(store, HUNTER, player.position(), amount, true,
-                (npc, ref, entities) -> HunterEquipment.equip(ref, entities, equipment, pressure));
-        }
+        if (config.maxNearby() >= 0 && count(store, active, player.position(), active.config.creatures().radius(), true)
+            >= config.maxNearby()) return;
+        var equipment = config.equipment();
+        double pressure = HunterEquipment.pressure(equipment, active.config.progression(), player, active.activeSeconds());
+        spawnAround(store, HUNTER, player.position(), 1, true,
+            (npc, ref, entities) -> HunterEquipment.equip(ref, entities, equipment, pressure));
     }
+
+    private static float finiteFloat(double value) { return (float) Math.min(Float.MAX_VALUE, value); }
 
     static int rollCount(double expected, int limit) {
         if (expected <= 0 || limit <= 0) return 0;

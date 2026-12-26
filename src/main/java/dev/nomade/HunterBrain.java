@@ -4,7 +4,13 @@ import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentAccessor;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.protocol.BlockMaterial;
 import com.hypixel.hytale.protocol.GameMode;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
+import com.hypixel.hytale.server.core.modules.interaction.BlockHarvestUtils;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockComponentSection;
+import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
+import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.server.core.entity.damage.DamageDataComponent;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.inventory.InventoryComponent;
@@ -25,6 +31,7 @@ import com.hypixel.hytale.server.npc.role.support.PositionCache;
 import com.hypixel.hytale.server.npc.sensorinfo.InfoProvider;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import org.joml.Vector3i;
 
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -51,27 +58,39 @@ final class HunterBrain {
     private double lostFor;
     private double patrolFor;
     private boolean raisedGuard;
+    private Ref<EntityStore> tracked;
+    private double trackingFor;
+    private double nextTracking;
+    private double nextBreak;
+    private record Target(Ref<EntityStore> ref, boolean visible, double pressure) {}
 
     void tick(double dt, Ref<EntityStore> actor, Vector3dc position, Expedition active, CommandBuffer<EntityStore> buffer,
-              double cadence) {
+              double cadence, double vision) {
         nextThink -= dt * cadence;
         lostFor += dt;
         patrolFor -= dt;
         guardWait -= dt * cadence;
         guardUntil -= dt;
+        trackingFor -= dt;
+        nextTracking -= dt;
+        nextBreak -= dt;
         if (nextThink > 0) return;
         var marked = MarkedEntitySupport.get(actor, buffer);
         var sight = PositionCache.get(actor, buffer);
         if (marked == null || sight == null) return;
 
-        var target = selectTarget(actor, position, sight, active, buffer);
+        var selection = selectTarget(actor, position, sight, active, buffer, vision);
+        var target = selection == null ? null : selection.ref;
         Vector3dc goal = null;
         double distance = Double.POSITIVE_INFINITY;
         if (target != null) {
             var observed = buffer.getComponent(target, TransformComponent.getComponentType()).getPosition();
             distance = position.distance(observed);
             goal = new Vector3d(observed);
-            if (lastSeen != null && target.equals(combatTarget) && lostFor > .04 && lostFor < .8) {
+            if (!selection.visible) {
+                tryBreak(actor, position, observed, selection.pressure, active, buffer);
+            }
+            if (selection.visible && lastSeen != null && target.equals(combatTarget) && lostFor > .04 && lostFor < .8) {
                 var lead = new Vector3d(observed).sub(lastSeen).div(lostFor);
                 if (lead.lengthSquared() < 100) {
                     var ahead = new Vector3d(observed).fma(.45, lead);
@@ -92,13 +111,16 @@ final class HunterBrain {
             }
             goal = patrol;
         }
-        updateCombat(actor, buffer, marked, target, distance);
+        updateCombat(actor, buffer, marked, selection != null && selection.visible ? target : null,
+            selection != null && selection.visible ? distance : Double.POSITIVE_INFINITY);
         nextThink = target == null ? .52 : .16;
         marked.getStoredPosition(0).set(goal == null ? position : goal);
     }
 
     void clear(Ref<EntityStore> actor, Vector3dc position, CommandBuffer<EntityStore> buffer) {
         var marked = MarkedEntitySupport.get(actor, buffer);
+        tracked = null;
+        trackingFor = 0;
         if (marked == null) return;
         updateCombat(actor, buffer, marked, null, Double.POSITIVE_INFINITY);
         marked.getStoredPosition(0).set(position);
@@ -111,10 +133,13 @@ final class HunterBrain {
         return player != null && player.getGameMode() == GameMode.Adventure;
     }
 
-    private Ref<EntityStore> selectTarget(Ref<EntityStore> actor, Vector3dc position, PositionCache sight,
-                                          Expedition active, CommandBuffer<EntityStore> buffer) {
+    private Target selectTarget(Ref<EntityStore> actor, Vector3dc position, PositionCache sight,
+                                Expedition active, CommandBuffer<EntityStore> buffer, double vision) {
         double best = Double.POSITIVE_INFINITY;
-        Ref<EntityStore> selected = null;
+        Target visible = null;
+        Target hidden = null;
+        double hiddenDistance = Double.POSITIVE_INFINITY;
+        var pursuit = active.config.hunter().pursuit();
         for (var player : active.players()) {
             var ref = player.ref().getReference();
             if (!active.hunterEngages(player) || !valid(ref, buffer) || ref.getStore() != actor.getStore()) continue;
@@ -122,12 +147,82 @@ final class HunterBrain {
             if (transform == null) continue;
             double distance = position.distance(transform.getPosition());
             double cost = distance - (distance <= 4.4 ? 10 : 0) - (ref.equals(combatTarget) ? 2 : 0);
-            if (distance <= 32 && cost < best && sight.hasLineOfSight(actor, ref, buffer)) {
+            if (distance <= CreatureVision.distance(32, vision) && cost < best && sight.hasLineOfSight(actor, ref, buffer)) {
                 best = cost;
-                selected = ref;
+                visible = new Target(ref, true, -1);
+            }
+            double exposed = active.beacon().distance(transform.getPosition().x(), transform.getPosition().z());
+            double pressure = pursuit.pressure(exposed, active.config.beacon());
+            if (pursuit.coordinateChance(pressure) > 0 && distance <= Math.max(96, active.config.creatures().radius())
+                && (distance < hiddenDistance || ref.equals(tracked) && trackingFor > 0)) {
+                hiddenDistance = ref.equals(tracked) && trackingFor > 0 ? -1 : distance;
+                hidden = new Target(ref, false, pressure);
             }
         }
-        return selected;
+        if (visible != null) return visible;
+        if (hidden == null) return null;
+        if (hidden.ref.equals(tracked) && trackingFor > 0) return hidden;
+        if (nextTracking > 0) return null;
+        nextTracking = 10;
+        if (ThreadLocalRandom.current().nextDouble() >= pursuit.coordinateChance(hidden.pressure)) return null;
+        tracked = hidden.ref;
+        trackingFor = 10;
+        return hidden;
+    }
+
+    private void tryBreak(Ref<EntityStore> actor, Vector3dc position, Vector3dc goal, double pressure,
+                          Expedition active, CommandBuffer<EntityStore> buffer) {
+        if (nextBreak > 0) return;
+        nextBreak = 2;
+        if (ThreadLocalRandom.current().nextDouble() >= active.config.hunter().pursuit().breakChance(pressure)) return;
+        var direction = new Vector3d(goal).sub(position);
+        double distance = direction.length();
+        if (distance < .5) return;
+        direction.div(distance);
+        var grid = active.world.getChunkStore();
+        var chunks = grid.getStore();
+        var step = new Vector3d();
+        for (double length = .5; length <= Math.min(3, distance); length += .25) {
+            step.set(position).fma(length, direction).add(0, .9, 0);
+            var cell = BlockPressure.Cell.at(step);
+            var section = grid.getChunkSectionReferenceAtBlock(cell.x(), cell.y(), cell.z());
+            if (section == null || !section.isValid()) return;
+            var blocks = chunks.getComponent(section, BlockSection.getComponentType());
+            if (blocks == null) return;
+            var block = BlockType.getAssetMap().getAsset(blocks.get(cell.x(), cell.y(), cell.z()));
+            if (block == null || block.getMaterial() != BlockMaterial.Solid) continue;
+            if (blocks.getFiller(cell.x(), cell.y(), cell.z()) != 0 || block.getBlockEntity() != null
+                || block.getGathering() == null || block.getGathering().getBreaking() == null
+                || block.getBench() != null || BlockPressure.isChest(block)
+                || nearBlockEntity(active, cell)) return;
+            var config = active.config;
+            buffer.run(entities -> {
+                if (!actor.isValid() || active.plugin.config != config || !section.isValid()) return;
+                var current = chunks.getComponent(section, BlockSection.getComponentType());
+                if (current != null && current.get(cell.x(), cell.y(), cell.z()) == BlockType.getAssetMap().getIndex(block.getId())
+                    && !nearBlockEntity(active, cell)) {
+                    BlockHarvestUtils.performBlockBreak(actor, ItemStack.EMPTY, new Vector3i(cell.x(), cell.y(), cell.z()),
+                        section, entities, chunks);
+                }
+            });
+            return;
+        }
+    }
+
+    private static boolean nearBlockEntity(Expedition active, BlockPressure.Cell cell) {
+        var grid = active.world.getChunkStore();
+        var store = grid.getStore();
+        for (int x = cell.x() - 1; x <= cell.x() + 1; x++) {
+            for (int y = cell.y() - 1; y <= cell.y() + 1; y++) {
+                for (int z = cell.z() - 1; z <= cell.z() + 1; z++) {
+                    var section = grid.getChunkSectionReferenceAtBlock(x, y, z);
+                    if (section == null || !section.isValid()) return true;
+                    var components = store.getComponent(section, BlockComponentSection.getComponentType());
+                    if (components != null && components.hasBlockComponents(ChunkUtil.indexBlock(x, y, z))) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void updateCombat(Ref<EntityStore> actor, CommandBuffer<EntityStore> buffer, MarkedEntitySupport marked,

@@ -1,0 +1,6 @@
+{
+  "beacon": {"speed":0.4,"safeRadius":100},
+  "creatures": {"health":{"rate":0.25},"damage":{"rate":0.2},"spawn":{"rate":0.18}},
+  "hunter": {"baseAppearances":0.4,"intervalSeconds":60,"maxNearby":8},
+  "progression": {"timeGraceSeconds":1200}
+}

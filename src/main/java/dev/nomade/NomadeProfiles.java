@@ -55,6 +55,21 @@ final class NomadeProfiles {
         return saves.resolveSibling(SHARED_FOLDER);
     }
 
+    void ensurePresets() throws IOException {
+        for (String name : List.of("Nomade-Easy", "Nomade-Standard", "Nomade-Hard")) {
+            if (!Files.notExists(file(name))) continue;
+            try (var source = NomadeProfiles.class.getResourceAsStream("/presets/" + name + EXTENSION)) {
+                if (source == null) throw new IOException("Missing built-in Nomad profile " + name);
+                var config = NomadeConfig.readProfile(new String(source.readAllBytes(), StandardCharsets.UTF_8));
+                try {
+                    export(name, config, null);
+                } catch (AlreadyExists ignored) {
+                    // Another world may share the profile directory.
+                }
+            }
+        }
+    }
+
     String folderLabel() {
         return directory.getFileName().toString().equals(SHARED_FOLDER)
             ? "UserData/" + SHARED_FOLDER : "mods/KevinAssis_Nomade/profiles";

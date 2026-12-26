@@ -79,8 +79,10 @@ final class SettingsForm {
             section(document, text, "section.orbit", "beacon.orbit"),
             section(document, text, "section.creatures", "creatures"),
             section(document, text, "section.hunter", "hunter.enabled", "hunter.health", "hunter.damage",
-                "hunter.cadence", "hunter.walk", "hunter.run", "hunter.spawn",
-                "hunter.intervalSeconds", "hunter.baseAppearances", "hunter.maxNearby"),
+                "hunter.cadence", "hunter.walk", "hunter.run", "hunter.spawn", "hunter.vision",
+                "hunter.intervalSeconds", "hunter.minimumIntervalSeconds", "hunter.intervalScale",
+                "hunter.baseAppearances", "hunter.maxNearby"),
+            section(document, text, "section.pursuit", "hunter.pursuit"),
             section(document, text, "section.chances", "hunter.equipment.beaconWeight", "hunter.equipment.timeWeight",
                 "hunter.equipment.spawnDistanceWeight", "hunter.equipment.daggers", "hunter.equipment.bow",
                 "hunter.equipment.shield", "hunter.equipment.helmet", "hunter.equipment.chestplate",
@@ -89,7 +91,7 @@ final class SettingsForm {
             section(document, text, "section.bronzeIron", "hunter.equipment.tiers.BRONZE", "hunter.equipment.tiers.IRON"),
             section(document, text, "section.thoriumCobalt", "hunter.equipment.tiers.THORIUM", "hunter.equipment.tiers.COBALT"),
             section(document, text, "section.adamantiteMithril", "hunter.equipment.tiers.ADAMANTITE", "hunter.equipment.tiers.MITHRIL"),
-            section(document, text, "section.blocks", "blocks.radius", "blocks.chestBias", "blocks.workbenchBias",
+            section(document, text, "section.blocks", "blocks.radius", "blocks.workbenchBias",
                 "blocks.air", "blocks.water", "blocks.lava"),
             section(document, text, "section.chestSeal", "blocks.chestSeal"),
             section(document, text, "section.progression", "progression.timeGraceSeconds", "progression.timeUnitSeconds",
@@ -132,8 +134,25 @@ final class SettingsForm {
         String help = switch (key) {
             case "worlds" -> text.get("help.worlds");
             case "origin", "spawnOrigin" -> text.get("help.origin");
+            case "legSeconds" -> text.get("help.legSeconds");
+            case "speed" -> text.get("help.speed");
+            case "maxNearby" -> text.get("help.maxNearby");
+            case "minimumBeaconDistance" -> text.get("help.minimumBeaconDistance");
+            case "intervalSeconds" -> text.get(path.equals("hunter.intervalSeconds") ? "help.hunterInterval" : "help.intervalSeconds");
+            case "minimumIntervalSeconds" -> text.get("help.minimumIntervalSeconds");
+            case "safeRadius", "distanceUnit", "radius", "initialHeading", "turnDegrees", "warningSeconds",
+                "sealSeconds", "unlockSeconds", "cooldownSeconds", "baseAppearances", "timeGraceSeconds",
+                "timeUnitSeconds", "spawnSafeRadius", "spawnDistanceUnit", "periodSeconds", "periapsis", "apoapsis",
+                "growthPerOrbit", "maxApoapsis", "previewSeconds", "maxExtrasPerSpawn", "maxExtrasNearby",
+                "beaconWeight", "timeWeight", "spawnDistanceWeight", "damageMultiplier" -> text.get("help." + key);
+            case "route", "corner", "enabled" -> text.get("help." + key);
             case "probability" -> text.get(path.equals("blocks.chestSeal.probability") ? "help.chestSealProbability" : "help.fraction");
-            case "periapsisGrowthFraction", "base" -> text.get("help.fraction");
+            case "base" -> text.get(switch (path) {
+                case "hunter.pursuit.coordinates.base" -> "help.huntCoordinates";
+                case "hunter.pursuit.breakBlocks.base" -> "help.huntBreakBlocks";
+                default -> "help.fraction";
+            });
+            case "periapsisGrowthFraction" -> text.get("help.fraction");
             case "minimumPressure" -> text.get("help.minimumPressure");
             case "swordWeight", "daggerWeight", "bowWeight", "shieldWeight", "armorWeight" ->
                 text.get("help.weight");

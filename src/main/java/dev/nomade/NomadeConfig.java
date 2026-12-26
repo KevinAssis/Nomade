@@ -19,24 +19,26 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
                     Progression progression, Blocks blocks, Hud hud) {
     enum Shape { CONSTANT, AFFINE, EXPONENTIAL, QUADRATIC, LOGARITHMIC, SATURATING }
 
+    private static final double MAX_MULTIPLIER = Float.MAX_VALUE;
+
     record Curve(Shape type, double rate, double cap) {
         double at(double distance) {
             if (rate == 0 || distance <= 0) return 1;
             double x = rate * distance;
-            return Math.min(cap, switch (type) {
+            return Math.min(cap == 0 ? MAX_MULTIPLIER : cap, switch (type) {
                 case CONSTANT -> 1;
                 case AFFINE -> 1 + x;
                 case EXPONENTIAL -> Math.exp(x);
                 case QUADRATIC -> 1 + x * x;
                 case LOGARITHMIC -> 1 + Math.log1p(x);
-                case SATURATING -> 1 + (cap - 1) * -Math.expm1(-x);
+                case SATURATING -> 1 + ((cap == 0 ? 2 : cap) - 1) * -Math.expm1(-x);
             });
         }
 
         void validate() {
             Objects.requireNonNull(type, "Tipo de curva inválido.");
             range("rate", rate, 0, 100);
-            range("cap", cap, 1, 100);
+            if (cap != 0) range("cap", cap, 1, MAX_MULTIPLIER);
         }
     }
 
@@ -65,18 +67,34 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         Curve walk();
         Curve run();
         Curve spawn();
+        Curve vision();
 
         default void validateCurves() {
-            List.of(health(), damage(), cadence(), walk(), run(), spawn()).forEach(Curve::validate);
+            List.of(health(), damage(), cadence(), walk(), run(), spawn(), vision()).forEach(Curve::validate);
         }
     }
 
-    record Creatures(int radius, Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn,
+    record Creatures(int radius, Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn, Curve vision,
                      int maxExtrasPerSpawn, int maxExtrasNearby) implements Curves {}
     record Hunter(boolean enabled, Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn,
-                  double intervalSeconds, double baseAppearances, int maxNearby, HunterEquipment.Rules equipment) implements Curves {}
+                  Curve vision, double intervalSeconds, double minimumIntervalSeconds, Curve intervalScale,
+                  double baseAppearances, int maxNearby, HunterEquipment.Rules equipment, Pursuit pursuit) implements Curves {
+        double roundSeconds(double pressure) {
+            return Math.max(minimumIntervalSeconds, intervalSeconds / intervalScale.at(pressure));
+        }
+    }
 
-    record Profile(Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn) implements Curves {}
+    record Pursuit(double minimumBeaconDistance, HunterEquipment.Chance coordinates, HunterEquipment.Chance breakBlocks) {
+        double pressure(double beaconDistance, Beacon beacon) {
+            return beaconDistance <= Math.max(minimumBeaconDistance, beacon.safeRadius) ? -1
+                : (beaconDistance - Math.max(minimumBeaconDistance, beacon.safeRadius)) / beacon.distanceUnit;
+        }
+
+        double coordinateChance(double pressure) { return pressure < 0 ? 0 : coordinates.at(pressure); }
+        double breakChance(double pressure) { return pressure < 0 ? 0 : breakBlocks.at(pressure); }
+    }
+
+    record Profile(Curve health, Curve damage, Curve cadence, Curve walk, Curve run, Curve spawn, Curve vision) implements Curves {}
     record Source(boolean enabled, Profile creatures, Profile hunter) {}
     record Progression(double timeGraceSeconds, double timeUnitSeconds, double spawnSafeRadius, double spawnDistanceUnit,
                        Origin spawnOrigin, Source time, Source fromSpawn) {
@@ -118,7 +136,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         }
     }
 
-    record Blocks(int radius, Curve chestBias, Curve workbenchBias, Conversion air, Conversion water, Conversion lava,
+    record Blocks(int radius, Curve workbenchBias, Conversion air, Conversion water, Conversion lava,
                   ChestSeal chestSeal) {
         List<Conversion> conversions() { return List.of(air, water, lava); }
     }
@@ -221,12 +239,16 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         range("creatures.maxExtrasNearby", creatures.maxExtrasNearby, 0, 100);
         range("hunter.intervalSeconds", hunter.intervalSeconds, 1, 86400);
         range("hunter.baseAppearances", hunter.baseAppearances, 0, 25);
-        range("hunter.maxNearby", hunter.maxNearby, 0, 24);
+        range("hunter.maxNearby", hunter.maxNearby, -1, 100);
+        range("hunter.minimumIntervalSeconds", hunter.minimumIntervalSeconds, 1, hunter.intervalSeconds);
+        hunter.intervalScale.validate();
+        range("hunter.pursuit.minimumBeaconDistance", hunter.pursuit.minimumBeaconDistance, 0, 30000000);
+        hunter.pursuit.coordinates.validate("hunter.pursuit.coordinates.base");
+        hunter.pursuit.breakBlocks.validate("hunter.pursuit.breakBlocks.base");
         range("blocks.radius", blocks.radius, 1, 16);
         creatures.validateCurves();
         hunter.validateCurves();
         hunter.equipment.validate();
-        blocks.chestBias.validate();
         blocks.workbenchBias.validate();
         blocks.chestSeal.validate();
         for (var target : blocks.conversions()) {

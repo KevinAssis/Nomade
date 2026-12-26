@@ -8,7 +8,9 @@ Mod de sobrevivência para **Hytale 0.8.3**. Siga um marcador móvel enquanto o 
 
 1. Baixe o JAR pelo [CurseForge](https://www.curseforge.com/hytale/mods/nomad-nomade) ou pelas [releases do GitHub](https://github.com/KevinAssis/Nomade/releases/latest).
 2. Em jogo solo, coloque o JAR em `UserData/Mods` e habilite o Nômade no mundo escolhido. No servidor dedicado, use a pasta `mods`. Remova versões anteriores do JAR da mesma pasta antes de iniciar.
-3. Abra o mapa para localizar o marcador **Marcador Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
+3. Abra o mapa para localizar o marcador **Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
+
+O perfil padrão **Fácil** move o Nômade em linha reta a 0,10 bloco por segundo. O raio seguro de 120 blocos dá cerca de 20 minutos para quem permanece no spawn montar bancadas, colocar baús, reunir suprimentos e se preparar para migrar. A atualização preserva os valores já gravados em cada mundo.
 
 O mod vem configurado para o mundo de nome interno `default`. O Hytale gera `mods/KevinAssis_Nomade/nomade.json` ao carregar o mod. Essa pasta `mods` é a pasta de dados do servidor, inclusive quando ele roda integrado ao cliente. Use `worlds` para selecionar os mundos da partida. Ao editar o JSON fora do jogo, reinicie o servidor para carregar as mudanças. Consulte o [JSON padrão](src/main/resources/nomade-defaults.json) para ver todas as chaves. Um arquivo parcial herda as chaves ausentes.
 
@@ -20,11 +22,13 @@ Use **`/nomade`** ou **`/nomad`** para abrir o menu. O HUD e o menu seguem o idi
 
 O menu tem categorias para mundos e HUD, marcador, órbita, criaturas, caçador, blocos e progressão por tempo ou distância. Ele mantém as edições ao mudar de categoria ou página. **Salvar e aplicar** valida e grava todos os campos em `nomade.json`. Os mundos aplicam os novos valores no próximo tick, inclusive os multiplicadores dos NPCs já vivos e a posição do HUD. Conversões de blocos e novas aparições seguem seus intervalos. Um intervalo alterado começa a contar no momento em que a alteração é aplicada.
 
+**Prévia** simula os valores do HUD para um jogador com as configurações do rascunho. Escolha separadamente a distância ao Nômade, a distância ao spawn (em blocos) e o tempo de jogo ativo (em minutos). As três listas têm amostras de 0 a 10.000.
+
 **Recarregar** descarta o rascunho local e exibe a configuração em uso. Se outro operador salvar durante sua edição, o menu pede que você recarregue antes de tentar salvar novamente.
 
 ## Perfis JSON entre mundos
 
-No menu `/nomade`, abra **Perfis JSON**. Em jogo solo, os perfis ficam em **`UserData/NomadeProfiles`**, uma pasta da instalação compartilhada por todos os saves. Em servidor dedicado, ficam em `mods/KevinAssis_Nomade/profiles`.
+No menu `/nomade`, abra **Perfis JSON**. O mod disponibiliza os perfis Fácil, Padrão e Difícil quando essa tela é aberta e preserva arquivos de perfil existentes. Em jogo solo, os perfis ficam em **`UserData/NomadeProfiles`**, uma pasta da instalação compartilhada por todos os saves. Em servidor dedicado, ficam em `mods/KevinAssis_Nomade/profiles`.
 
 - **Exportar JSON** grava os valores mostrados no menu e as alterações ainda em rascunho em `<nome>.json`. A configuração ativa do mundo fica como estava. Para substituir um perfil com o mesmo nome, confirme em **Substituir JSON**.
 - **Importar e aplicar** carrega o perfil escolhido e grava suas configurações no mundo aberto. Os efeitos passam a usar os novos valores no próximo tick.
@@ -41,6 +45,8 @@ Os perfis contêm regras, rotas, equipamento e HUD. O tempo acumulado e a posiç
 | `ZIGZAG` | Alterna os rumos `initialHeading ± turnDegrees` a cada `legSeconds`. Usa `speed`. |
 | `RANDOM_LEGS` | Rota da primeira versão. A semente do mundo determina o desvio de cada trecho em relação a `initialHeading`, limitado a `turnDegrees`. A velocidade e a duração do trecho são configuráveis. |
 | `STATIONARY` | Mantém o marcador parado. Em um mundo novo, começa no spawn ou em `origin`. |
+
+A duração do trecho é o tempo entre mudanças de direção em zigue-zague ou trechos aleatórios. Multiplique a velocidade pela duração para obter a distância de cada trecho. A 0,10 bloco por segundo, 150 segundos rendem 15 blocos. Em linha reta e parado, a duração do trecho não tem efeito.
 
 Os rumos usam graus, com 0° ao norte e 90° a leste. `origin` aceita `{"x": 0, "y": 100, "z": 0}`. Na ausência de um ponto de spawn do mundo, o mod usa a posição do primeiro jogador em aventura.
 
@@ -69,7 +75,7 @@ O tempo e a posição são gravados no `Nomade-beacon.json` de cada mundo. O rel
 
 ## Dificuldade das criaturas
 
-As três fontes podem atuar juntas. Cada uma tem curvas próprias de **HP máximo, dano, cadência, caminhada, corrida e surgimento** para criaturas comuns e para o caçador.
+As três fontes podem atuar juntas. Cada uma tem curvas próprias de **HP máximo, dano, cadência, caminhada, corrida, surgimento e visão** para criaturas comuns e para o caçador.
 
 | Fonte | Configuração | Entrada da curva |
 | --- | --- | --- |
@@ -98,7 +104,7 @@ Desative uma fonte inteira com `enabled: false` em `progression.time` ou `progre
 
 ### Curvas
 
-Seja `x` a entrada da curva e `r` o `rate`. Todas as curvas começam em ×1 e têm limite `cap`.
+Seja `x` a entrada da curva e `r` o `rate`. Todas as curvas começam em ×1. Use `cap: 0` para remover o teto configurado. A curva saturante precisa de um valor de chegada e se aproxima de ×2 quando o teto é zero.
 
 | `type` | Fórmula antes do limite |
 | --- | --- |
@@ -109,13 +115,16 @@ Seja `x` a entrada da curva e `r` o `rate`. Todas as curvas começam em ×1 e t�
 | `LOGARITHMIC` | `1 + ln(1 + r*x)` |
 | `SATURATING` | `1 + (cap-1)*(1 - exp(-r*x))` |
 
-A curva afim dá um aumento previsível. A saturante é adequada para cadência e começa a suavizar ainda antes do limite. Exponencial e quadrática tornam as distâncias maiores mais exigentes.
+A curva afim dá um aumento previsível. A saturante cresce mais no começo e depois se aproxima cada vez mais do teto. Com teto ×2, o ganho fica menor à medida que a curva se aproxima de ×2. Exponencial e quadrática tornam as distâncias maiores mais exigentes.
 
 ### Criaturas e caçador
 
 - Os NPCs são atualizados no primeiro tick e a cada 250 ms enquanto carregados. A proporção de HP atual é preservada. O multiplicador de surgimento nativo gera tentativas extras perto de NPCs surgidos pelo jogo, com limites por evento e por região.
 - A cadência acelera temporizadores do papel do NPC e a pausa de ataque. As velocidades de caminhada e corrida são escolhidas pela intensidade do deslocamento solicitado pela IA terrestre. O efeito depende de quais temporizadores e movimentos o papel usa.
-- O caçador do Nômade deriva do [PvPArena](https://github.com/KevinAssis/PvPArena). Pode alternar entre arco e corpo a corpo, usar guardas e procurar a última posição vista do alvo. Sua configuração controla o intervalo de aparições, o número médio inicial por jogador exposto e o limite local. O JAR já inclui o papel do caçador. Após 30 segundos sem jogadores próximos em aventura, caçadores e NPCs extras começam a desaparecer.
+- O caçador do Nômade deriva do [PvPArena](https://github.com/KevinAssis/PvPArena). Pode alternar entre arco e corpo a corpo, usar guardas e procurar a última posição vista do alvo. Caçadores surgem individualmente. A pressão pode aumentar a quantidade esperada por jogador e encurtar a rodada, até o mínimo configurável de 1 segundo. O limite local aceita até 100, com `-1` para remover o limite e `0` para desativar aparições. Limites altos podem sobrecarregar o servidor. O JAR já inclui o papel do caçador. Após 30 segundos sem jogadores próximos em aventura, caçadores e NPCs extras começam a desaparecer.
+
+- A visão das criaturas comuns escala o alcance dos sensores visuais e o campo de visão dos papéis que têm esses controles. Os caçadores usam uma curva própria para o alcance.
+- A perseguição tem duas chances independentes. Uma dá ao caçador a posição temporária do jogador fora do alcance visual, a partir de 3.000 blocos do Nômade no perfil Fácil. A outra permite tentar quebrar um obstáculo próximo enquanto seguem a coordenada. A quebra vem desligada no Fácil e preserva baús e blocos com inventário.
 
 ### Equipamento do caçador
 
@@ -147,7 +156,7 @@ Por exemplo, para liberar adamantita a partir da pressão 3 e torná-la mais com
 
 ## Blocos e HUD
 
-Ar, água e lava têm intervalos, probabilidades e curvas separados em `blocks`. Essas probabilidades dependem apenas da distância ao marcador. A probabilidade de cada conversão soma as contribuições de todos os jogadores cujo raio alcança o bloco, até 100%. Baús e bancadas têm vieses separados, que podem crescer com a distância. Quando mais de uma conversão é sorteada no mesmo tick, o jogo escolhe uniformemente entre as conversões sorteadas. A transformação afeta blocos sólidos já carregados e usa a célula principal de blocos com várias células.
+Ar, água e lava têm intervalos, probabilidades e curvas separados em `blocks`. Essas probabilidades dependem apenas da distância ao marcador. A probabilidade de cada conversão soma as contribuições de todos os jogadores cujo raio alcança o bloco, até 100%. Baús vazios seguem as regras dos blocos comuns. Bancadas têm um viés próprio e baús com itens usam apenas as regras dos selos. O antigo `blocks.chestBias` deixa de ter efeito. Quando mais de uma conversão é sorteada no mesmo tick, o jogo escolhe uniformemente entre as conversões sorteadas. A transformação afeta blocos sólidos já carregados e usa a célula principal de blocos com várias células.
 
 O HUD mostra as chances antes desse desempate, os fatores acumulados das criaturas e do caçador, as aparições esperadas e os temporizadores. Em `hud`, escolha um dos quatro cantos e personalize margens e largura.
 

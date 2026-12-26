@@ -22,17 +22,19 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.UUID;
 
 final class Expedition {
     record Participant(PlayerRef ref, Player player, Vector3dc position, double outside, double spawnDistance) {}
     private record Saved(BeaconRoute.Point point, double activeSeconds, NomadeConfig.Origin worldSpawn) {}
-    record Factors(double health, double damage, double cadence, double walk, double run, double spawn) {
-        static final Factors BASE = new Factors(1, 1, 1, 1, 1, 1);
+    record Factors(double health, double damage, double cadence, double walk, double run, double spawn, double vision) {
+        static final Factors BASE = new Factors(1, 1, 1, 1, 1, 1, 1);
 
         Factors plus(Factors individual) {
             return new Factors(health + individual.health - 1, damage + individual.damage - 1,
                 cadence + individual.cadence - 1, walk + individual.walk - 1, run + individual.run - 1,
-                spawn + individual.spawn - 1);
+                spawn + individual.spawn - 1, vision + individual.vision - 1);
         }
     }
     private static final Gson GSON = new Gson();
@@ -45,7 +47,7 @@ final class Expedition {
     private final double[] nextBlocks;
     private double time;
     private double nextHud;
-    private double nextHunter;
+    private final HashMap<UUID, Double> hunterAttempts = new HashMap<>();
     private double nextChestSeal;
     private double nextSave = 15;
     private double sampledAt;
@@ -63,7 +65,6 @@ final class Expedition {
         enabled = config.worlds().contains(world.getName());
         stateFile = world.getSavePath().resolve("Nomade-beacon.json");
         nextBlocks = config.blocks().conversions().stream().mapToDouble(NomadeConfig.Conversion::intervalSeconds).toArray();
-        nextHunter = config.hunter().intervalSeconds();
         nextChestSeal = config.blocks().chestSeal().intervalSeconds();
         saved = load();
         world.getWorldMapManager().addMarkerProvider("nomade", (current, player, collector) -> {
@@ -98,6 +99,7 @@ final class Expedition {
         if (online.isEmpty()) {
             if (!players.isEmpty()) revision++;
             players = List.of();
+            hunterAttempts.clear();
             return;
         }
         time += dt;
@@ -136,13 +138,7 @@ final class Expedition {
                 if (plugin.config == next) plugin.chestSeals.scan(world, snapshot, next.blocks(), System.currentTimeMillis());
             });
         }
-        if (config.hunter().enabled() && time >= nextHunter) {
-            nextHunter = time + config.hunter().intervalSeconds();
-            var snapshot = players;
-            world.execute(() -> {
-                if (plugin.config == next) CreatureSystems.spawnHunters(this, store, snapshot);
-            });
-        }
+        scheduleHunter(store, next);
         if (config.hud().enabled() && time >= nextHud) {
             nextHud = time + .5;
             for (var player : players) NomadeHud.refresh(this, store, player);
@@ -179,9 +175,7 @@ final class Expedition {
             || oldSeal.probability() == 0 && newSeal.probability() > 0) {
             nextChestSeal = time + newSeal.intervalSeconds();
         }
-        if (!wasEnabled || !previous.hunter().enabled() || previous.hunter().intervalSeconds() != next.hunter().intervalSeconds()) {
-            nextHunter = time + next.hunter().intervalSeconds();
-        }
+        if (!wasEnabled || !previous.hunter().equals(next.hunter())) hunterAttempts.clear();
         if (!previous.beacon().equals(next.beacon())) route = null;
         routeChanged |= previous.beacon().route() != next.beacon().route()
             || !java.util.Objects.equals(previous.beacon().origin(), next.beacon().origin());
@@ -251,16 +245,20 @@ final class Expedition {
     }
 
     Factors spatialFactors(Participant player, boolean hunter) {
-        var local = evaluate(hunter ? config.hunter() : config.creatures(), player.outside);
+        return spatialFactors(config, player.outside, player.spawnDistance, hunter);
+    }
+
+    static Factors spatialFactors(NomadeConfig config, double outside, double spawnDistance, boolean hunter) {
+        var local = evaluate(hunter ? config.hunter() : config.creatures(), outside);
         var source = config.progression().fromSpawn();
-        double distance = config.progression().distance(player.spawnDistance);
+        double distance = config.progression().distance(spawnDistance);
         return source.enabled() ? local.plus(evaluate(hunter ? source.hunter() : source.creatures(), distance)) : local;
     }
 
-    private static Factors evaluate(NomadeConfig.Curves profile, double x) {
+    static Factors evaluate(NomadeConfig.Curves profile, double x) {
         if (x <= 0) return Factors.BASE;
         return new Factors(profile.health().at(x), profile.damage().at(x), profile.cadence().at(x),
-            profile.walk().at(x), profile.run().at(x), profile.spawn().at(x));
+            profile.walk().at(x), profile.run().at(x), profile.spawn().at(x), profile.vision().at(x));
     }
 
     static double horizontalSquared(Vector3dc left, Vector3dc right) {
@@ -278,12 +276,48 @@ final class Expedition {
         return config.hunter().baseAppearances() * spatialFactors(player, true).plus(hunterTime).spawn;
     }
 
-    double hunterExpected(Vector3dc center) {
-        double expected = 0;
+    double hunterRound(Participant player) {
+        return config.hunter().roundSeconds(pressure(config, player.outside, player.spawnDistance, activeSeconds()));
+    }
+
+    static double pressure(NomadeConfig config, double outside, double fromSpawn, double elapsed) {
+        var progression = config.progression();
+        return outside + (progression.fromSpawn().enabled() ? progression.distance(fromSpawn) : 0)
+            + (progression.time().enabled() ? progression.age(elapsed) : 0);
+    }
+
+    private void scheduleHunter(Store<EntityStore> store, NomadeConfig settings) {
+        if (!settings.hunter().enabled() || settings.hunter().maxNearby() == 0) return;
+        Participant due = null;
+        double oldest = Double.POSITIVE_INFINITY;
+        var exposed = new java.util.HashSet<UUID>();
         for (var player : players) {
-            if (inCreatureRange(center, player.position)) expected += hunterExpected(player);
+            double expected = hunterExpected(player);
+            if (expected <= 0) continue;
+            UUID id = player.ref.getUuid();
+            exposed.add(id);
+            double interval = hunterAttemptInterval(player, expected);
+            double scheduled = hunterAttempts.computeIfAbsent(id, unused -> time + interval);
+            scheduled = Math.min(scheduled, time + interval);
+            hunterAttempts.put(id, scheduled);
+            if (scheduled <= time && scheduled < oldest) {
+                oldest = scheduled;
+                due = player;
+            }
         }
-        return expected;
+        hunterAttempts.keySet().retainAll(exposed);
+        if (due != null) {
+            var player = due;
+            double expected = hunterExpected(player);
+            hunterAttempts.put(player.ref.getUuid(), time + hunterAttemptInterval(player, expected));
+            world.execute(() -> {
+                if (plugin.config == settings) CreatureSystems.spawnHunter(this, store, player, Math.min(1, expected));
+            });
+        }
+    }
+
+    private double hunterAttemptInterval(Participant player, double expected) {
+        return Math.max(.25, hunterRound(player) / Math.max(1, expected));
     }
 
     List<Participant> players() { return players; }
@@ -299,7 +333,9 @@ final class Expedition {
     BeaconRoute.Forecast forecast() { return route.forecast(beacon(), activeSeconds()); }
     long revision() { return revision; }
     double nextBlock(int index) { return Math.max(0, nextBlocks[index] - time); }
-    double nextHunter() { return Math.max(0, nextHunter - time); }
+    double nextHunter(Participant player) {
+        return Math.max(0, hunterAttempts.getOrDefault(player.ref.getUuid(), time + hunterAttemptInterval(player, hunterExpected(player))) - time);
+    }
 
     private Saved load() {
         if (!Files.exists(stateFile)) return null;

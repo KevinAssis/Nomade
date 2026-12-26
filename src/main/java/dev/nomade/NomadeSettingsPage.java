@@ -35,6 +35,9 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         String section;
         String profileName;
         String profile;
+        String beacon;
+        String spawn;
+        String elapsed;
         final String[] values = new String[ROWS];
 
         private static BuilderCodec<Action> codec() {
@@ -45,6 +48,9 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
             builder.append(new KeyedCodec<>("@ProfileName", Codec.STRING),
                 (data, value) -> data.profileName = value, data -> data.profileName).add();
             builder.append(new KeyedCodec<>("@Profile", Codec.STRING), (data, value) -> data.profile = value, data -> data.profile).add();
+            builder.append(new KeyedCodec<>("@Beacon", Codec.STRING), (d, v) -> d.beacon = v, d -> d.beacon).add();
+            builder.append(new KeyedCodec<>("@Spawn", Codec.STRING), (d, v) -> d.spawn = v, d -> d.spawn).add();
+            builder.append(new KeyedCodec<>("@Elapsed", Codec.STRING), (d, v) -> d.elapsed = v, d -> d.elapsed).add();
             for (int i = 0; i < ROWS; i++) {
                 int row = i;
                 builder.append(new KeyedCodec<>("@Field" + row, Codec.STRING),
@@ -63,6 +69,10 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     private int page;
     private String status = "";
     private boolean viewingProfiles;
+    private boolean viewingPreview;
+    private int previewBeacon = 100;
+    private int previewSpawn = 100;
+    private int previewElapsed = 10;
     private String profileName = "";
     private String profileStatus = "";
     private List<String> profiles = List.of();
@@ -85,6 +95,10 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
     public void build(Ref<EntityStore> ref, UICommandBuilder commands, UIEventBuilder events, Store<EntityStore> store) {
         if (viewingProfiles) {
             buildProfiles(commands, events);
+            return;
+        }
+        if (viewingPreview) {
+            buildPreview(commands, events);
             return;
         }
         commands.append(LAYOUT);
@@ -121,8 +135,39 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Next", binding("next"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Save", binding("save"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Profiles", binding("profiles"));
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#Preview", binding("preview"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Reload", EventData.of("Action", "reload"));
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Close", EventData.of("Action", "close"));
+    }
+
+    private void buildPreview(UICommandBuilder commands, UIEventBuilder events) {
+        commands.append("NomadePreview.ui");
+        var entries = NomadePreview.SAMPLES.stream().map(value -> option(value.toString(), value.toString())).toList();
+        previewDropdown(commands, events, "#Beacon", previewBeacon, entries);
+        previewDropdown(commands, events, "#Spawn", previewSpawn, entries);
+        previewDropdown(commands, events, "#Elapsed", previewElapsed, entries);
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#PreviewBack", EventData.of("Action", "preview-back"));
+        try {
+            commands.set("#PreviewStatus.Text", text.get("preview.draft"));
+            var rows = NomadePreview.lines(draft(), text, previewBeacon, previewSpawn, previewElapsed);
+            for (int i = 0; i < rows.size(); i++) commands.set("#Result" + i + ".Text", rows.get(i));
+        } catch (IllegalArgumentException invalid) {
+            commands.set("#PreviewStatus.Text", text.error(invalid));
+        }
+    }
+
+    private static void previewDropdown(UICommandBuilder commands, UIEventBuilder events, String selector, int value,
+                                        List<DropdownEntryInfo> entries) {
+        commands.set(selector + ".Entries", entries);
+        commands.set(selector + ".Value", Integer.toString(value));
+        events.addEventBinding(CustomUIEventBindingType.ValueChanged, selector,
+            EventData.of("Action", "preview-change").put("@" + selector.substring(1), selector + ".Value"), false);
+    }
+
+    private static int sample(String value, int fallback) {
+        if (value == null) return fallback;
+        for (int candidate : NomadePreview.SAMPLES) if (Integer.toString(candidate).equals(value)) return candidate;
+        return fallback;
     }
 
     private void buildProfiles(UICommandBuilder commands, UIEventBuilder events) {
@@ -183,6 +228,13 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
         }
         if (viewingProfiles) {
             handleProfile(data);
+        } else if (viewingPreview) {
+            if ("preview-back".equals(data.action)) viewingPreview = false;
+            else if ("preview-change".equals(data.action)) {
+                previewBeacon = sample(data.beacon, previewBeacon);
+                previewSpawn = sample(data.spawn, previewSpawn);
+                previewElapsed = sample(data.elapsed, previewElapsed);
+            }
         } else if ("reload".equals(data.action)) {
             reload();
             status = text.get("status.reloaded");
@@ -196,6 +248,7 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
                 case "previous" -> page = Math.max(0, page - 1);
                 case "next" -> page = Math.min(pageCount() - 1, page + 1);
                 case "save" -> save();
+                case "preview" -> viewingPreview = true;
                 case "profiles" -> {
                     viewingProfiles = true;
                     refreshProfiles();
@@ -245,7 +298,9 @@ final class NomadeSettingsPage extends InteractiveCustomUIPage<NomadeSettingsPag
 
     private void refreshProfiles() {
         try {
-            profiles = plugin.profiles().names();
+            var archive = plugin.profiles();
+            archive.ensurePresets();
+            profiles = archive.names();
         } catch (IOException failure) {
             profileStatus = text.get("error.list");
         }

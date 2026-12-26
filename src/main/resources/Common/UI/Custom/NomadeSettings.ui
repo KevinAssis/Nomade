@@ -55,6 +55,10 @@ $C.@PageOverlay {
                 @Anchor = (Width: 125, Left: 8);
                 @Text = %server.nomade.ui.profiles;
             }
+            $C.@SmallSecondaryTextButton #Preview {
+                @Anchor = (Width: 130, Left: 8);
+                @Text = %server.nomade.ui.preview;
+            }
             $C.@SmallTertiaryTextButton #Close {
                 @Anchor = (Width: 92, Left: 8);
                 @Text = %server.nomade.ui.close;

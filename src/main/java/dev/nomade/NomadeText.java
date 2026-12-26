@@ -21,8 +21,10 @@ final class NomadeText {
         String pattern = i18n.getMessage(language, fullKey);
         if (pattern == null && !locale.equals(Locale.US)) pattern = i18n.getMessage("en-US", fullKey);
         if (pattern == null) return fullKey;
-        return args.length == 0 ? pattern : String.format(locale, pattern, args);
+        return args.length == 0 ? pattern : format(pattern, args);
     }
+
+    String format(String pattern, Object... args) { return String.format(locale, pattern, args); }
 
     String error(IllegalArgumentException failure) {
         return failure instanceof Invalid invalid ? get(invalid.key, invalid.args) : get("error.invalidSettings");

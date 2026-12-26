@@ -6,13 +6,13 @@ Follow a moving beacon in **Hytale 0.8.3**. Straying from it makes nearby creatu
 
 ## Install and play
 
-1. Download the JAR from [GitHub Releases](https://github.com/KevinAssis/Nomade/releases/latest).
+1. Download the JAR from [CurseForge](https://www.curseforge.com/hytale/mods/nomad-nomade) or [GitHub Releases](https://github.com/KevinAssis/Nomade/releases/latest).
 2. For single-player, place the JAR in `UserData/Mods` and enable Nomad in the world's settings. For a dedicated server, place it in the server's `mods` directory. Remove the previous Nomad JAR before starting.
 3. Enter the world in Adventure mode, open the map, and locate **Nomad Beacon**. The HUD shows how far away it is, which way to head, and what happens as you fall behind.
 
 Nomad applies by default to the world whose internal name is `default`. The HUD, settings, and map marker support English and Brazilian Portuguese. Players can use the HUD and play without operator permissions.
 
-**Back up existing saves before enabling or updating Nomad.** Conversions permanently change terrain and player-built blocks, including eligible empty chests and workbenches. Nomad skips stocked chests, benches in use or holding materials, and other block entities whose contents it cannot inspect. Set the conversion's `probability` to `0` to disable it.
+**Back up existing saves before enabling or updating Nomad.** Conversions permanently change terrain and player-built blocks, including eligible empty chests and workbenches. Stocked chests are protected from terrain conversions. Benches in use or holding materials and block entities whose contents Nomad cannot inspect are also protected. Set the conversion's `probability` to `0` to disable it.
 
 ## Commands and configuration
 
@@ -31,8 +31,14 @@ The server creates `mods/KevinAssis_Nomade/nomade.json`. Missing keys inherit va
 | `beacon` | Safe radius, distance scaling, and movement. Routes include straight, comet, zigzag, random legs, and stationary |
 | `creatures`, `hunter` | Creature stats, spawn rates, and the Nomad Hunter's appearances and equipment |
 | `progression` | Additional difficulty based on active time and distance from spawn |
-| `blocks` | Conversion radius, intervals, and chances for air, water, and lava |
+| `blocks` | Terrain conversion rules and optional chest seals |
 | `hud` | Visibility, corner, margins, and width |
+
+## Chest seals
+
+Chest seals are off by default. To enable them, an operator can open **Chest seals** in `/nomad` and set **Probability** above zero. The rule rolls at its own interval and uses a separate distance curve. It applies to stocked chests within the configured block radius of Adventure players outside the beacon's safe zone.
+
+A nearby player receives a warning with the chest coordinates and a countdown. Empty the chest before the timer expires to prevent the seal. After the warning, a sealed chest cannot be opened or broken directly by a player. Use the chest and stay within three blocks until the recovery finishes, then open it normally. Leaving, dying, or disconnecting interrupts recovery. The seal also expires on its own and a cooldown protects the chest from being marked again while you empty it. Nomad keeps the chest and its inventory in place throughout.
 
 See the [Portuguese configuration reference](README.pt-BR.md) for curve formulas, equipment tiers, and JSON examples.
 

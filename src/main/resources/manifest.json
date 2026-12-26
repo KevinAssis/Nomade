@@ -1,7 +1,7 @@
 {
   "Group": "KevinAssis",
   "Name": "Nomade",
-  "Version": "0.6.0",
+  "Version": "0.7.0",
   "Description": "Follow a moving beacon and survive as creatures grow stronger and terrain changes.",
   "Authors": [{"Name": "KevinAssis"}],
   "IncludesAssetPack": true,

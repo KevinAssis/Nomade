@@ -46,6 +46,7 @@ final class Expedition {
     private double time;
     private double nextHud;
     private double nextHunter;
+    private double nextChestSeal;
     private double nextSave = 15;
     private double sampledAt;
     private List<Participant> players = List.of();
@@ -63,6 +64,7 @@ final class Expedition {
         stateFile = world.getSavePath().resolve("Nomade-beacon.json");
         nextBlocks = config.blocks().conversions().stream().mapToDouble(NomadeConfig.Conversion::intervalSeconds).toArray();
         nextHunter = config.hunter().intervalSeconds();
+        nextChestSeal = config.blocks().chestSeal().intervalSeconds();
         saved = load();
         world.getWorldMapManager().addMarkerProvider("nomade", (current, player, collector) -> {
             var point = beacon();
@@ -126,6 +128,14 @@ final class Expedition {
                 if (plugin.config == next) BlockPressure.apply(world, next.blocks(), snapshot, due);
             });
         }
+        var chestSeal = next.blocks().chestSeal();
+        if (chestSeal.probability() > 0 && time >= nextChestSeal) {
+            nextChestSeal = time + chestSeal.intervalSeconds();
+            var snapshot = players;
+            world.execute(() -> {
+                if (plugin.config == next) plugin.chestSeals.scan(world, snapshot, next.blocks(), System.currentTimeMillis());
+            });
+        }
         if (config.hunter().enabled() && time >= nextHunter) {
             nextHunter = time + config.hunter().intervalSeconds();
             var snapshot = players;
@@ -162,6 +172,12 @@ final class Expedition {
                 || oldRule.probability() == 0 && newRule.probability() > 0) {
                 nextBlocks[i] = time + newRule.intervalSeconds();
             }
+        }
+        var oldSeal = previous.blocks().chestSeal();
+        var newSeal = next.blocks().chestSeal();
+        if (!wasEnabled || oldSeal.intervalSeconds() != newSeal.intervalSeconds()
+            || oldSeal.probability() == 0 && newSeal.probability() > 0) {
+            nextChestSeal = time + newSeal.intervalSeconds();
         }
         if (!wasEnabled || !previous.hunter().enabled() || previous.hunter().intervalSeconds() != next.hunter().intervalSeconds()) {
             nextHunter = time + next.hunter().intervalSeconds();

@@ -6,7 +6,7 @@ Mod de sobrevivência para **Hytale 0.8.3**. Siga um marcador móvel enquanto o 
 
 ## Instalação
 
-1. Baixe o JAR em [Releases](https://github.com/KevinAssis/Nomade/releases/latest).
+1. Baixe o JAR pelo [CurseForge](https://www.curseforge.com/hytale/mods/nomad-nomade) ou pelas [releases do GitHub](https://github.com/KevinAssis/Nomade/releases/latest).
 2. Em jogo solo, coloque o JAR em `UserData/Mods` e habilite o Nômade no mundo escolhido. No servidor dedicado, use a pasta `mods`. Remova versões anteriores do JAR da mesma pasta antes de iniciar.
 3. Abra o mapa para localizar o marcador **Marcador Nômade**. No HUD, acompanhe a distância, o rumo, o tempo de jogo e os efeitos na sua posição.
 
@@ -151,6 +151,30 @@ Ar, água e lava têm intervalos, probabilidades e curvas separados em `blocks`.
 
 O HUD mostra as chances antes desse desempate, os fatores acumulados das criaturas e do caçador, as aparições esperadas e os temporizadores. Em `hud`, escolha um dos quatro cantos e personalize margens e largura.
 
+## Selos de baú
+
+O selo vem desativado por padrão. No menu **`/nomade` → Selos de baú**, configure a probabilidade base, a curva de distância e o intervalo entre sorteios. O selo afeta baús com itens dentro do raio de blocos de jogadores em modo aventura que estejam fora da zona segura do marcador. Os bônus dos jogadores próximos se somam para cada baú.
+
+O aviso informa as coordenadas do baú e o prazo para esvaziá-lo. Se ainda houver itens ao fim do prazo, o selo bloqueia a abertura e a quebra direta do baú por jogadores. Para recuperá-lo, interaja com ele e fique a até três blocos até terminar a contagem. Sair do alcance, morrer ou desconectar interrompe a tentativa. O selo também expira sozinho. O baú e o inventário ficam no lugar e recebem um período de proteção contra outro selo após a liberação ou quando o aviso é evitado ao esvaziar o baú. Os prazos do aviso, do selo e da proteção continuam contados quando o mundo está fechado. Retome uma recuperação interrompida interagindo de novo.
+
+Neste exemplo, o sorteio acontece a cada 30 segundos, começa em 2% por jogador próximo e pode chegar a 20% por jogador conforme a distância ao marcador.
+
+```json
+{
+  "blocks": {
+    "chestSeal": {
+      "intervalSeconds": 30,
+      "probability": 0.02,
+      "warningSeconds": 120,
+      "sealSeconds": 90,
+      "unlockSeconds": 8,
+      "cooldownSeconds": 120,
+      "distance": { "type": "EXPONENTIAL", "rate": 0.35, "cap": 10 }
+    }
+  }
+}
+```
+
 ## Compilação e teste
 
 Use Java 25 e os arquivos de uma instalação do Hytale 0.8.3.
@@ -161,7 +185,7 @@ export HYTALE_SERVER_JAR=/caminho/para/Server/HytaleServer.jar
 ./scripts/test-local.sh
 ```
 
-O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu, aplicação ao vivo e exportação, substituição e importação de perfis compartilhados. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
+O JAR fica em `build/libs/`. O teste abre um servidor isolado em `127.0.0.1:5579` com universo, mods e logs temporários. `NOMADE_TEST_PORT` troca a porta e `HYTALE_ASSETS` permite escolher outro `Assets.zip`. O teste cobre as rotas, a progressão, o carregamento de estado, as conversões, a sobreposição de probabilidades, os selos de baú, o surgimento e equipamento do caçador, HP, dano, recarga de NPCs, permissão de operador, comandos do HUD e do menu, aplicação ao vivo e exportação, substituição e importação de perfis compartilhados. A renderização das telas e o comportamento em perseguições completas requerem teste com cliente conectado.
 
 Código sob a [licença MIT](LICENSE).
 

@@ -4,14 +4,30 @@ import com.hypixel.hytale.builtin.crafting.component.BenchBlock;
 import com.hypixel.hytale.component.AddReason;
 import com.hypixel.hytale.component.RemoveReason;
 import com.hypixel.hytale.math.vector.Rotation3f;
+import com.hypixel.hytale.protocol.FormattedMessage;
+import com.hypixel.hytale.protocol.GameMode;
+import com.hypixel.hytale.protocol.InteractionType;
+import com.hypixel.hytale.protocol.ToClientPacket;
+import com.hypixel.hytale.protocol.io.ChannelConnection;
+import com.hypixel.hytale.protocol.packets.interface_.ServerMessage;
 import com.hypixel.hytale.protocol.packets.worldmap.MapMarker;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.fluid.Fluid;
+import com.hypixel.hytale.server.core.entity.entities.Player;
+import com.hypixel.hytale.server.core.event.events.ecs.BreakBlockEvent;
+import com.hypixel.hytale.server.core.event.events.ecs.UseBlockEvent;
 import com.hypixel.hytale.server.core.inventory.InventoryComponent;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.hypixel.hytale.server.core.io.ProtocolVersion;
+import com.hypixel.hytale.server.core.io.handlers.game.GamePacketHandler;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
 import com.hypixel.hytale.server.core.modules.block.components.ItemContainerBlock;
+import com.hypixel.hytale.server.core.modules.entity.component.HeadRotation;
+import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.modules.entity.damage.Damage;
+import com.hypixel.hytale.server.core.modules.entity.player.ChunkTracker;
+import com.hypixel.hytale.server.core.modules.entity.tracker.EntityTrackerSystems.EntityViewer;
+import com.hypixel.hytale.server.core.modules.entity.tracker.NetworkId;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageCause;
 import com.hypixel.hytale.server.core.modules.entity.damage.DamageSystems;
 import com.hypixel.hytale.server.core.modules.entitystats.EntityStatMap;
@@ -22,6 +38,7 @@ import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
+import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.universe.world.storage.GetChunkFlags;
 import com.hypixel.hytale.server.core.universe.world.chunk.BlockOperations;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.BlockSection;
@@ -30,6 +47,7 @@ import com.hypixel.hytale.server.core.universe.world.worldmap.markers.MarkersCol
 import com.hypixel.hytale.server.npc.NPCPlugin;
 import com.hypixel.hytale.server.spawning.SpawnTestResult;
 import org.joml.Vector3d;
+import org.joml.Vector3i;
 
 import java.io.PrintWriter;
 import java.nio.file.Files;
@@ -162,7 +180,7 @@ final class LocalSmoke {
         var steady = new NomadeConfig.Curve(NomadeConfig.Shape.CONSTANT, 0, 1);
         var half = new NomadeConfig.Conversion(10, .5, steady);
         var disabled = new NomadeConfig.Conversion(10, 0, steady);
-        var blockRules = new NomadeConfig.Blocks(1, steady, steady, half, disabled, disabled);
+        var blockRules = new NomadeConfig.Blocks(1, steady, steady, half, disabled, disabled, config.blocks().chestSeal());
         check(BlockOperations.setBlock(chunks, section, 28, 240, 8, rockIndex, rock, 0, 0, 0), "bloco na interseção");
         BlockPressure.apply(world, blockRules, List.of(new Expedition.Participant(null, null, center, 1, 0),
             new Expedition.Participant(null, null, new Vector3d(center).add(.5, 0, 0), 1, 0)), new boolean[] {true, false, false});
@@ -226,9 +244,142 @@ final class LocalSmoke {
                 double bow = config.hunter().equipment().tiers().get(HunterEquipment.Tier.ADAMANTITE).damageMultiplier();
                 near(arrow.getAmount(), Math.round(14 * bow), "dano à distância usa nível do arco");
                 checkLiveConfig(plugin, active, store);
-                Files.writeString(Path.of("success"), "NÔMADE OK: cinco rotas, progressão, marcador, migração, persistência, "
-                    + "HUD e menu (comandos), OP, aplicação ao vivo, NPC restaurado, interseção, ar/água/lava, "
-                    + "perfis JSON, traduções, inventários protegidos, equipamento do caçador, HP e dano.\n");
+                plugin.applyConfig(plugin.config, config);
+                checkChestSeals(plugin, world, chestCell);
+            } catch (Throwable problem) {
+                fail(problem);
+            }
+        }));
+    }
+
+    private static void checkChestSeals(NomadePlugin plugin, World world, BlockPressure.Cell chestCell) throws Exception {
+        var original = plugin.config;
+        check(original.blocks().chestSeal().probability() == 0, "selos desativados por padrão");
+        check(NomadeConfig.readProfile("{\"blocks\":{\"radius\":7}}").blocks().chestSeal().probability() == 0,
+            "perfil antigo recebe selos desativados");
+        var document = original.toJson();
+        var config = document.getAsJsonObject("blocks").getAsJsonObject("chestSeal");
+        config.addProperty("probability", .5);
+        config.addProperty("warningSeconds", 3);
+        config.addProperty("sealSeconds", 5);
+        config.addProperty("cooldownSeconds", 7);
+        config.addProperty("unlockSeconds", 1);
+        var enabled = NomadeConfig.fromJson(document);
+        var rules = enabled.blocks().chestSeal();
+        near(rules.chance(0), 0, "sem selo dentro do raio seguro");
+        check(rules.chance(1) > .5, "curva de selos independente");
+
+        var chunks = world.getChunkStore();
+        var store = chunks.getStore();
+        var ref = BlockModule.getBlockEntity(world, chestCell.x(), chestCell.y(), chestCell.z());
+        var center = new Vector3d(chestCell.x() + .5, chestCell.y() + .5, chestCell.z() + .5);
+        var players = List.of(new Expedition.Participant(null, null, center, 1, 0),
+            new Expedition.Participant(null, null, new Vector3d(center).add(.5, 0, 0), 1, 0));
+        var seals = plugin.chestSeals;
+        plugin.applyConfig(original, enabled);
+        long now = System.currentTimeMillis();
+        seals.scan(world, players, original.blocks(), now);
+        check(store.getComponent(ref, seals.component) == null, "chance zero não cria aviso");
+        seals.scan(world, players, enabled.blocks(), now);
+        var seal = store.getComponent(ref, seals.component);
+        check(seal != null && seal.phase == ChestSeals.Phase.WARNING && seal.deadline == now + 3000,
+            "pressões somadas marcam o baú com itens e iniciam o prazo");
+        seals.scan(world, players, enabled.blocks(), now + 1000);
+        check(seal.deadline == now + 3000, "novo sorteio não reinicia aviso ativo");
+
+        var cleared = seal.clone();
+        cleared.advance(now + 1000, false, rules);
+        check(cleared.phase == ChestSeals.Phase.COOLDOWN, "esvaziar baú evita o selo");
+        var timed = seal.clone();
+        timed.advance(now + 2999, true, rules);
+        check(timed.phase == ChestSeals.Phase.WARNING, "aviso dura pelo prazo configurado");
+        timed.advance(now + 3000, true, rules);
+        check(timed.phase == ChestSeals.Phase.SEALED && timed.deadline == now + 8000, "prazo de selo começa após aviso");
+        var restored = ChestSeals.Seal.CODEC.decode(ChestSeals.Seal.CODEC.encode(timed));
+        check(restored.phase == ChestSeals.Phase.SEALED && restored.deadline == timed.deadline,
+            "estado e cronômetro do baú sobrevivem à serialização");
+        restored.advance(now + 12000, true, rules);
+        check(restored.phase == ChestSeals.Phase.COOLDOWN && restored.deadline == now + 15000,
+            "tempo sem carregar o baú não prolonga o selo");
+        restored.advance(now + 15000, true, rules);
+        check(restored.phase == ChestSeals.Phase.READY, "baú volta a ficar elegível após proteção");
+        var items = store.getComponent(ref, ItemContainerBlock.getComponentType()).getItemContainer();
+        check(items.getItemStack((short) 0).getQuantity() == 2, "aviso, selo e expiração preservam os itens");
+
+        var actorStore = world.getEntityStore().getStore();
+        var actor = EntityStore.REGISTRY.newHolder();
+        // Supply the normal game handler with an inert channel so the ECS can tick the fixture.
+        var channel = (ChannelConnection) java.lang.reflect.Proxy.newProxyInstance(ChannelConnection.class.getClassLoader(),
+            new Class<?>[] {ChannelConnection.class}, (proxy, method, args) ->
+                method.getReturnType() == boolean.class ? false : null);
+        var messages = new java.util.ArrayList<FormattedMessage>();
+        var packets = new GamePacketHandler(channel, new ProtocolVersion(0), null) {
+            @Override public String getIdentifier() { return "NomadSealTest"; }
+            @Override public ChannelConnection getChannel(com.hypixel.hytale.protocol.NetworkChannel type) { return channel; }
+            @Override public boolean writePacket(ToClientPacket packet, boolean noCache) {
+                if (packet instanceof ServerMessage message) messages.add(message.message);
+                return true;
+            }
+            @Override public void disconnect(FormattedMessage reason) {}
+        };
+        var client = new PlayerRef(actor, java.util.UUID.randomUUID(), "NomadSealTest", "pt-BR", packets, new ChunkTracker());
+        var avatar = new Player();
+        avatar.init(client.getUuid(), client);
+        set(avatar, "gameMode", GameMode.Adventure);
+        var transform = new TransformComponent(center, new Rotation3f());
+        packets.setPlayerRef(client);
+        actor.addComponent(PlayerRef.getComponentType(), client);
+        actor.addComponent(Player.getComponentType(), avatar);
+        actor.addComponent(TransformComponent.getComponentType(), transform);
+        actor.addComponent(HeadRotation.getComponentType(), new HeadRotation(new Rotation3f()));
+        actor.addComponent(EntityViewer.getComponentType(), new EntityViewer(0, packets));
+        actor.addComponent(NetworkId.getComponentType(), new NetworkId(actorStore.getExternalData().takeNextNetworkId()));
+        var actorRef = client.addToStore(actorStore);
+        var pos = new Vector3i(chestCell.x(), chestCell.y(), chestCell.z());
+        var type = BlockType.getAssetMap().getAsset("Furniture_Crude_Chest_Small");
+        var useDuringWarning = new UseBlockEvent.Pre(chunks, InteractionType.Use, null, pos, type);
+        actorStore.invoke(actorRef, useDuringWarning);
+        check(!useDuringWarning.isCancelled(), "jogador sem OP pode abrir durante o aviso");
+        check(messages.stream().anyMatch(message -> "server.nomade.chestSeal.warning".equals(message.messageId)
+            && message.params.keySet().containsAll(List.of("x", "y", "z", "seconds"))),
+            "aviso localizado indica coordenadas e prazo");
+        var section = chunks.getChunkSectionReferenceAtBlock(pos.x, pos.y, pos.z);
+        BlockOperations.setBlockInteractionState(chunks, section, pos.x, pos.y, pos.z, type, "OpenWindow", true);
+        BlockOperations.setBlockInteractionState(chunks, section, pos.x, pos.y, pos.z, type, "CloseWindow", true);
+        check(store.getComponent(ref, seals.component) == seal, "abrir e fechar o baú preserva o aviso");
+
+        // Advance the warning immediately, then let the real ECS handle recovery.
+        seal.deadline = System.currentTimeMillis();
+        var useWhileSealed = new UseBlockEvent.Pre(chunks, InteractionType.Use, null, pos, type);
+        actorStore.invoke(actorRef, useWhileSealed);
+        check(useWhileSealed.isCancelled() && seal.phase == ChestSeals.Phase.SEALED,
+            "interação bloqueia abertura e inicia recuperação");
+        var breaking = new BreakBlockEvent(chunks, null, pos, type);
+        actorStore.invoke(actorRef, breaking);
+        check(breaking.isCancelled(), "jogador não quebra baú durante o selo");
+        transform.setPosition(new Vector3d(center).add(5, 0, 0));
+        CompletableFuture.delayedExecutor(1200, TimeUnit.MILLISECONDS).execute(() -> world.execute(() -> {
+            try {
+                check(seal.phase == ChestSeals.Phase.SEALED, "sair do alcance interrompe recuperação");
+                transform.setPosition(center);
+                actorStore.invoke(actorRef, new UseBlockEvent.Pre(chunks, InteractionType.Use, null, pos, type));
+                CompletableFuture.delayedExecutor(1250, TimeUnit.MILLISECONDS).execute(() -> world.execute(() -> {
+                    try {
+                        check(seal.phase == ChestSeals.Phase.COOLDOWN, "tempo próximo ao baú remove o selo");
+                        var nextUse = new UseBlockEvent.Pre(chunks, InteractionType.Use, null, pos, type);
+                        actorStore.invoke(actorRef, nextUse);
+                        check(!nextUse.isCancelled(), "baú abre após a recuperação");
+                        seals.scan(world, players, enabled.blocks(), System.currentTimeMillis());
+                        check(seal.phase == ChestSeals.Phase.COOLDOWN, "sorteio não interrompe proteção");
+                        check(items.getItemStack((short) 0).getQuantity() == 2, "recuperação preserva inventário");
+                        client.removeFromStore();
+                        plugin.applyConfig(enabled, original);
+                        Files.writeString(Path.of("success"), "NÔMADE OK: rotas, progressão, controles OP, perfis JSON, "
+                            + "conversões, baús com aviso, selo, interrupção e recuperação sem perder itens.\n");
+                    } catch (Throwable problem) {
+                        fail(problem);
+                    }
+                }));
             } catch (Throwable problem) {
                 fail(problem);
             }

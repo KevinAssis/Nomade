@@ -117,9 +117,13 @@ final class BlockPressure {
     }
 
     private static Target category(BlockType type) {
-        if (type.getId().contains("_Chest")) return Target.CHEST;
+        if (isChest(type)) return Target.CHEST;
         if (type.getBench() != null) return Target.BENCH;
         return Target.COMMON;
+    }
+
+    static boolean isChest(BlockType type) {
+        return type.getId().contains("_Chest");
     }
 
     static boolean convert(World world, Cell block, Kind kind) {

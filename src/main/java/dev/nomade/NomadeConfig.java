@@ -101,7 +101,25 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
             return outside <= 0 ? 0 : Math.min(1, probability * distance.at(outside) * bias);
         }
     }
-    record Blocks(int radius, Curve chestBias, Curve workbenchBias, Conversion air, Conversion water, Conversion lava) {
+    record ChestSeal(int intervalSeconds, double probability, Curve distance, int warningSeconds, int sealSeconds,
+                     int unlockSeconds, int cooldownSeconds) {
+        double chance(double outside) {
+            return outside <= 0 ? 0 : Math.min(1, probability * distance.at(outside));
+        }
+
+        void validate() {
+            range("chestSeal.intervalSeconds", intervalSeconds, 1, 86400);
+            range("chestSeal.probability", probability, 0, 1);
+            range("chestSeal.warningSeconds", warningSeconds, 1, 86400);
+            range("chestSeal.sealSeconds", sealSeconds, 1, 86400);
+            range("chestSeal.unlockSeconds", unlockSeconds, 1, 86400);
+            range("chestSeal.cooldownSeconds", cooldownSeconds, 1, 86400);
+            distance.validate();
+        }
+    }
+
+    record Blocks(int radius, Curve chestBias, Curve workbenchBias, Conversion air, Conversion water, Conversion lava,
+                  ChestSeal chestSeal) {
         List<Conversion> conversions() { return List.of(air, water, lava); }
     }
     enum Corner { TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT }
@@ -210,6 +228,7 @@ record NomadeConfig(List<String> worlds, Beacon beacon, Creatures creatures, Hun
         hunter.equipment.validate();
         blocks.chestBias.validate();
         blocks.workbenchBias.validate();
+        blocks.chestSeal.validate();
         for (var target : blocks.conversions()) {
             range("intervalSeconds", target.intervalSeconds, 1, 86400);
             range("probability", target.probability, 0, 1);

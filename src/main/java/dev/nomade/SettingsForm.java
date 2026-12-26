@@ -54,7 +54,7 @@ final class SettingsForm {
                 } else {
                     var number = new BigDecimal(asciiMinus(value).replace(',', '.'));
                     if (!Double.isFinite(number.doubleValue())) throw invalid();
-                    if (INTEGER_FIELDS.contains(key(path))) number.intValueExact();
+                    if (INTEGER_FIELDS.contains(key(path)) || path.equals("blocks.chestSeal.intervalSeconds")) number.intValueExact();
                     converted = new JsonPrimitive(number);
                 }
                 put(document, path, converted);
@@ -68,7 +68,7 @@ final class SettingsForm {
 
     private static final List<String> BOOLEAN = List.of("true", "false");
     private static final List<String> INTEGER_FIELDS = List.of("radius", "maxExtrasPerSpawn", "maxExtrasNearby", "maxNearby",
-        "offsetX", "offsetY", "width");
+        "offsetX", "offsetY", "width", "warningSeconds", "sealSeconds", "unlockSeconds", "cooldownSeconds");
 
     private SettingsForm() {}
 
@@ -89,7 +89,9 @@ final class SettingsForm {
             section(document, text, "section.bronzeIron", "hunter.equipment.tiers.BRONZE", "hunter.equipment.tiers.IRON"),
             section(document, text, "section.thoriumCobalt", "hunter.equipment.tiers.THORIUM", "hunter.equipment.tiers.COBALT"),
             section(document, text, "section.adamantiteMithril", "hunter.equipment.tiers.ADAMANTITE", "hunter.equipment.tiers.MITHRIL"),
-            section(document, text, "section.blocks", "blocks"),
+            section(document, text, "section.blocks", "blocks.radius", "blocks.chestBias", "blocks.workbenchBias",
+                "blocks.air", "blocks.water", "blocks.lava"),
+            section(document, text, "section.chestSeal", "blocks.chestSeal"),
             section(document, text, "section.progression", "progression.timeGraceSeconds", "progression.timeUnitSeconds",
                 "progression.time.enabled", "progression.spawnSafeRadius", "progression.spawnDistanceUnit",
                 "progression.spawnOrigin", "progression.fromSpawn.enabled"),
@@ -130,7 +132,8 @@ final class SettingsForm {
         String help = switch (key) {
             case "worlds" -> text.get("help.worlds");
             case "origin", "spawnOrigin" -> text.get("help.origin");
-            case "probability", "periapsisGrowthFraction", "base" -> text.get("help.fraction");
+            case "probability" -> text.get(path.equals("blocks.chestSeal.probability") ? "help.chestSealProbability" : "help.fraction");
+            case "periapsisGrowthFraction", "base" -> text.get("help.fraction");
             case "minimumPressure" -> text.get("help.minimumPressure");
             case "swordWeight", "daggerWeight", "bowWeight", "shieldWeight", "armorWeight" ->
                 text.get("help.weight");

@@ -18,6 +18,7 @@ public final class NomadePlugin extends JavaPlugin {
     private final ConcurrentHashMap<World, Expedition> expeditions = new ConcurrentHashMap<>();
     volatile NomadeConfig config;
     private NomadeProfiles profiles;
+    ChestSeals chestSeals;
     ComponentType<EntityStore, CreatureSystems.Stats> stats;
     ComponentType<EntityStore, CreatureSystems.Extra> extra;
 
@@ -36,6 +37,13 @@ public final class NomadePlugin extends JavaPlugin {
         stats = registry.registerComponent(CreatureSystems.Stats.class, CreatureSystems.Stats::new);
         extra = registry.registerComponent(CreatureSystems.Extra.class, "NomadeExtra", CreatureSystems.Extra.CODEC);
         registry.registerSystem(new Clock());
+        var chunks = getChunkStoreRegistry();
+        var seal = chunks.registerComponent(ChestSeals.Seal.class, "NomadeChestSeal", ChestSeals.Seal.CODEC);
+        chestSeals = new ChestSeals(this, seal);
+        chunks.registerSystem(chestSeals.new Clock());
+        registry.registerSystem(chestSeals.new Use());
+        registry.registerSystem(chestSeals.new Break());
+        registry.registerSystem(chestSeals.new Damage());
         var creatures = new CreatureSystems(this);
         registry.registerSystem(creatures.new Track());
         registry.registerSystem(creatures.new Update());

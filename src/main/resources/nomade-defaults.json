@@ -139,7 +139,11 @@
     "workbenchBias": {"type": "AFFINE", "rate": 1.1, "cap": 14},
     "air": {"intervalSeconds": 18, "probability": 0.005, "distance": {"type": "AFFINE", "rate": 0.18, "cap": 4}},
     "water": {"intervalSeconds": 38, "probability": 0.001, "distance": {"type": "AFFINE", "rate": 0.22, "cap": 5}},
-    "lava": {"intervalSeconds": 65, "probability": 0.0002, "distance": {"type": "EXPONENTIAL", "rate": 0.31, "cap": 7}}
+    "lava": {"intervalSeconds": 65, "probability": 0.0002, "distance": {"type": "EXPONENTIAL", "rate": 0.31, "cap": 7}},
+    "chestSeal": {
+      "intervalSeconds": 30, "probability": 0, "warningSeconds": 120, "sealSeconds": 90,
+      "unlockSeconds": 8, "cooldownSeconds": 120, "distance": {"type": "EXPONENTIAL", "rate": 0.35, "cap": 10}
+    }
   },
   "hud": {"enabled": true, "corner": "TOP_RIGHT", "offsetX": 20, "offsetY": 130, "width": 366}
 }
